@@ -92,6 +92,31 @@ create index if not exists registro_faz on public.registro(fazenda_id, quando de
 alter table public.pessoas drop constraint if exists pessoas_papel_check;
 alter table public.pessoas add constraint pessoas_papel_check check (papel in ('adm', 'tecnico', 'capataz'));
 alter table public.pessoa_fazendas add column if not exists retiros text[] not null default '{}';
+-- fábrica: saídas de suplemento (uma carga por retiro, vários produtos) e produção (batidas feitas)
+create table if not exists public.fabrica_saidas (
+  id         bigserial primary key,
+  fazenda_id text not null references public.fazendas(id) on delete cascade,
+  data       date not null,
+  retiro     text not null,
+  itens      jsonb not null,             -- [{tipo, sacos, kg, unidade}]
+  obs        text,
+  autor      text not null,
+  criado_em  timestamptz not null default now()
+);
+create index if not exists fabrica_saidas_faz on public.fabrica_saidas(fazenda_id, data desc);
+create table if not exists public.fabrica_producao (
+  id            bigserial primary key,
+  fazenda_id    text not null references public.fazendas(id) on delete cascade,
+  data          date not null,
+  formula       text not null,           -- nome da fórmula no momento
+  misturador_kg numeric(10,1) not null check (misturador_kg > 0 and misturador_kg <= 100000),
+  batidas       int not null check (batidas between 1 and 1000),
+  itens         jsonb not null,          -- [{insumo, kg}] = total usado (todas as batidas)
+  obs           text,
+  autor         text not null,
+  criado_em     timestamptz not null default now()
+);
+create index if not exists fabrica_producao_faz on public.fabrica_producao(fazenda_id, data desc);
 -- lançamentos feitos direto no app (um trato: retiro + pasto + data). Lançar de novo o mesmo pasto e dia corrige.
 create table if not exists public.lancamentos (
   id         bigserial primary key,
@@ -110,7 +135,7 @@ create table if not exists public.lancamentos (
 );
 
 do $$ declare t text; begin
-  foreach t in array array['fazendas','pessoas','pessoa_fazendas','sessoes','login_falhas','abas','config','config_hist','registro','lancamentos'] loop
+  foreach t in array array['fazendas','pessoas','pessoa_fazendas','sessoes','login_falhas','abas','config','config_hist','registro','lancamentos','fabrica_saidas','fabrica_producao'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -260,6 +285,11 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 begin
   perform public._exige(p_token, array['adm', 'tecnico', 'capataz', 'leitor'], p_fazenda);
   return jsonb_build_object(
+    'fabrica_saidas', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'data', x.data, 'retiro', x.retiro, 'itens', x.itens, 'obs', x.obs,
+                         'autor', x.autor, 'criado_em', x.criado_em) order by x.data desc, x.id desc), '[]') from public.fabrica_saidas x where x.fazenda_id = p_fazenda),
+    'fabrica_producao', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'data', x.data, 'formula', x.formula, 'misturador_kg', x.misturador_kg,
+                         'batidas', x.batidas, 'itens', x.itens, 'obs', x.obs, 'autor', x.autor, 'criado_em', x.criado_em) order by x.data desc, x.id desc), '[]')
+                         from public.fabrica_producao x where x.fazenda_id = p_fazenda),
     'capatazes', (select coalesce(jsonb_agg(jsonb_build_object('nome', p.nome, 'retiros', to_jsonb(pf.retiros)) order by p.nome), '[]')
                   from public.pessoa_fazendas pf join public.pessoas p on p.id = pf.pessoa_id
                   where pf.fazenda_id = p_fazenda and p.papel = 'capataz' and p.ativa),
@@ -374,6 +404,99 @@ begin
   delete from public.lancamentos where id = p_id and fazenda_id = p_fazenda returning * into l;
   if l.id is null then raise exception 'lancamento_inexistente' using errcode = 'P0001'; end if;
   perform public._registrar(p_fazenda, public._autor(s), 'apagou lançamento', l.retiro || ' pasto ' || l.pasto || ' ' || to_char(l.data, 'DD/MM/YYYY'));
+end $$;
+
+-- ---------- fábrica (técnico e administrador) ----------
+create or replace function public._data_fabrica(p text) returns date language plpgsql immutable as $$
+declare d date;
+begin
+  begin d := p::date; exception when others then raise exception 'data_invalida' using errcode = 'P0001'; end;
+  return d;
+end $$;
+-- Saída: p_id nulo = nova; com id = corrige. Itens: [{tipo, sacos, kg, unidade}] (1 a 30 produtos)
+create or replace function public.fabrica_salvar_saida(p_token text, p_fazenda text, p_id bigint, p_saida jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare s public.sessoes; v_autor text; v_ret text; v_data date; v_itens jsonb := '[]'; it jsonb; v_tipo text; v_sacos numeric; v_kg numeric; v_un text;
+        hoje date := (now() at time zone 'America/Sao_Paulo')::date; v_id bigint; v_tot numeric := 0;
+begin
+  s := public._exige(p_token, array['adm', 'tecnico'], p_fazenda);
+  if jsonb_typeof(p_saida) <> 'object' or length(p_saida::text) > 20000 then raise exception 'saida_invalida' using errcode = 'P0001'; end if;
+  v_ret := upper(trim(coalesce(p_saida->>'retiro', '')));
+  if v_ret = '' or length(v_ret) > 80 then raise exception 'retiro_obrigatorio' using errcode = 'P0001'; end if;
+  v_data := public._data_fabrica(p_saida->>'data');
+  if v_data is null or v_data > hoje then raise exception 'data_futura' using errcode = 'P0001'; end if;
+  if v_data < date '2020-01-01' then raise exception 'data_antiga' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_saida->'itens') <> 'array' or jsonb_array_length(p_saida->'itens') not between 1 and 30 then raise exception 'saida_sem_itens' using errcode = 'P0001'; end if;
+  for it in select * from jsonb_array_elements(p_saida->'itens') loop
+    v_tipo := upper(trim(coalesce(it->>'tipo', '')));
+    begin v_sacos := nullif(it->>'sacos', '')::numeric; v_kg := nullif(it->>'kg', '')::numeric; exception when others then raise exception 'saida_invalida' using errcode = 'P0001'; end;
+    v_un := case when it->>'unidade' = 'kg' then 'kg' else 'sacos' end;
+    if v_tipo = '' or length(v_tipo) > 80 then raise exception 'tipo_obrigatorio' using errcode = 'P0001'; end if;
+    if v_kg is null or v_kg <= 0 or v_kg > 200000 or v_sacos is null or v_sacos < 0 or v_sacos > 10000 then raise exception 'quantidade_invalida' using errcode = 'P0001'; end if;
+    v_itens := v_itens || jsonb_build_object('tipo', v_tipo, 'sacos', round(v_sacos, 2), 'kg', round(v_kg, 1), 'unidade', v_un);
+    v_tot := v_tot + v_kg;
+  end loop;
+  v_autor := public._autor(s);
+  if p_id is null then
+    if (select count(*) from public.fabrica_saidas where fazenda_id = p_fazenda and criado_em > now() - interval '1 day') >= 500 then raise exception 'limite_envios' using errcode = 'P0001'; end if;
+    insert into public.fabrica_saidas(fazenda_id, data, retiro, itens, obs, autor) values (p_fazenda, v_data, v_ret, v_itens, left(nullif(trim(p_saida->>'obs'), ''), 500), v_autor)
+    returning id into v_id;
+  else
+    update public.fabrica_saidas set data = v_data, retiro = v_ret, itens = v_itens, obs = left(nullif(trim(p_saida->>'obs'), ''), 500), autor = v_autor, criado_em = now()
+    where id = p_id and fazenda_id = p_fazenda returning id into v_id;
+    if v_id is null then raise exception 'saida_inexistente' using errcode = 'P0001'; end if;
+  end if;
+  perform public._registrar(p_fazenda, v_autor, case when p_id is null then 'saída da fábrica' else 'corrigiu saída da fábrica' end,
+    v_ret || ' ' || to_char(v_data, 'DD/MM/YYYY') || ': ' || jsonb_array_length(v_itens) || ' produto(s), ' || round(v_tot) || ' kg');
+  return v_id;
+end $$;
+create or replace function public.fabrica_apagar_saida(p_token text, p_fazenda text, p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+declare s public.sessoes; x public.fabrica_saidas;
+begin
+  s := public._exige(p_token, array['adm', 'tecnico'], p_fazenda);
+  delete from public.fabrica_saidas where id = p_id and fazenda_id = p_fazenda returning * into x;
+  if x.id is null then raise exception 'saida_inexistente' using errcode = 'P0001'; end if;
+  perform public._registrar(p_fazenda, public._autor(s), 'apagou saída da fábrica', x.retiro || ' ' || to_char(x.data, 'DD/MM/YYYY'));
+end $$;
+-- Produção: batidas feitas de uma fórmula num misturador; itens = kg de cada insumo usados no total
+create or replace function public.fabrica_salvar_producao(p_token text, p_fazenda text, p_prod jsonb)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare s public.sessoes; v_autor text; v_data date; v_form text; v_mist numeric; v_bat int; v_itens jsonb := '[]'; it jsonb; v_ins text; v_kg numeric;
+        hoje date := (now() at time zone 'America/Sao_Paulo')::date; v_id bigint;
+begin
+  s := public._exige(p_token, array['adm', 'tecnico'], p_fazenda);
+  if jsonb_typeof(p_prod) <> 'object' or length(p_prod::text) > 20000 then raise exception 'producao_invalida' using errcode = 'P0001'; end if;
+  v_data := public._data_fabrica(p_prod->>'data');
+  if v_data is null or v_data > hoje then raise exception 'data_futura' using errcode = 'P0001'; end if;
+  if v_data < date '2020-01-01' then raise exception 'data_antiga' using errcode = 'P0001'; end if;
+  v_form := trim(coalesce(p_prod->>'formula', ''));
+  if v_form = '' or length(v_form) > 120 then raise exception 'formula_obrigatoria' using errcode = 'P0001'; end if;
+  begin v_mist := (p_prod->>'misturador_kg')::numeric; v_bat := (p_prod->>'batidas')::int; exception when others then raise exception 'producao_invalida' using errcode = 'P0001'; end;
+  if v_mist is null or v_mist <= 0 or v_mist > 100000 then raise exception 'misturador_invalido' using errcode = 'P0001'; end if;
+  if v_bat is null or v_bat < 1 or v_bat > 1000 then raise exception 'batidas_invalidas' using errcode = 'P0001'; end if;
+  if jsonb_typeof(p_prod->'itens') <> 'array' or jsonb_array_length(p_prod->'itens') not between 1 and 50 then raise exception 'producao_invalida' using errcode = 'P0001'; end if;
+  for it in select * from jsonb_array_elements(p_prod->'itens') loop
+    v_ins := upper(trim(coalesce(it->>'insumo', '')));
+    begin v_kg := (it->>'kg')::numeric; exception when others then raise exception 'producao_invalida' using errcode = 'P0001'; end;
+    if v_ins = '' or length(v_ins) > 80 or v_kg is null or v_kg < 0 or v_kg > 10000000 then raise exception 'producao_invalida' using errcode = 'P0001'; end if;
+    v_itens := v_itens || jsonb_build_object('insumo', v_ins, 'kg', round(v_kg, 1));
+  end loop;
+  if (select count(*) from public.fabrica_producao where fazenda_id = p_fazenda and criado_em > now() - interval '1 day') >= 500 then raise exception 'limite_envios' using errcode = 'P0001'; end if;
+  v_autor := public._autor(s);
+  insert into public.fabrica_producao(fazenda_id, data, formula, misturador_kg, batidas, itens, obs, autor)
+  values (p_fazenda, v_data, v_form, v_mist, v_bat, v_itens, left(nullif(trim(p_prod->>'obs'), ''), 500), v_autor) returning id into v_id;
+  perform public._registrar(p_fazenda, v_autor, 'produção na fábrica', v_form || ' ' || to_char(v_data, 'DD/MM/YYYY') || ': ' || v_bat || ' batida(s) de ' || round(v_mist) || ' kg');
+  return v_id;
+end $$;
+create or replace function public.fabrica_apagar_producao(p_token text, p_fazenda text, p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+declare s public.sessoes; x public.fabrica_producao;
+begin
+  s := public._exige(p_token, array['adm', 'tecnico'], p_fazenda);
+  delete from public.fabrica_producao where id = p_id and fazenda_id = p_fazenda returning * into x;
+  if x.id is null then raise exception 'producao_inexistente' using errcode = 'P0001'; end if;
+  perform public._registrar(p_fazenda, public._autor(s), 'apagou produção da fábrica', x.formula || ' ' || to_char(x.data, 'DD/MM/YYYY'));
 end $$;
 
 create or replace function public.registro_fazenda(p_token text, p_fazenda text)
@@ -571,6 +694,8 @@ grant execute on function
   public.adm_listar_fazendas(text), public.adm_salvar_fazenda(text, text, text, text, boolean),
   public.adm_listar_pessoas(text), public.adm_salvar_pessoa(text, int, text, text, text, text, boolean, text[], jsonb),
   public.adm_retiros(text),
+  public.fabrica_salvar_saida(text, text, bigint, jsonb), public.fabrica_apagar_saida(text, text, bigint),
+  public.fabrica_salvar_producao(text, text, jsonb), public.fabrica_apagar_producao(text, text, bigint),
   public.manter_ativo()
 to anon;
 notify pgrst, 'reload schema';

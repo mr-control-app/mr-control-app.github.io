@@ -75,7 +75,7 @@ Cada envio, substituição e exclusão de planilha fica registrado com nome e ho
 Supabase → **SQL Editor → New query** → cole o arquivo `supabase/01_mr_control.sql` inteiro → **Run**.
 Pode rodar quantas vezes quiser: ele cria o que falta e atualiza as funções, **sem apagar dados**.
 Se aparecer o aviso "destructive operation", é só a troca de funções antigas por novas: confirme.
-Última mudança: papel Capataz (retiros liberados), login da fazenda como observador e "Lembrar de mim".
+Última mudança: aba Fábrica (tabelas de saídas e produção).
 
 ### 4. Manter ativo
 O Supabase gratuito pausa o projeto depois de 7 dias sem uso. O robô `Manter ativo` (aba **Actions**) chama o banco
@@ -114,6 +114,18 @@ tocar abre os tratos do pasto; em Auditoria, tocar num tipo de alerta filtra a t
 - Técnico e administrador editam e clicam em **Salvar fórmulas e preços**; a equipe só consulta. Fica guardado com os
   Ajustes da fazenda (mesmo histórico de versões). Não precisa rodar nada novo no Supabase.
 
+## Aba Fábrica
+- **Calculadora da batida** (todos usam): toque na fórmula (da aba Fórmulas e batidas), digite o tamanho do
+  misturador (os últimos usados viram atalhos) e o nº de batidas: aparecem os kg de cada insumo (proporcional à
+  fórmula), quantos sacos rende e o custo. **Imprimir** gera uma ficha com coluna "Conferido".
+- **Registrar produção**: anota as batidas feitas (fórmula, misturador, nº de batidas e kg de cada insumo usado);
+  a aba mostra os **insumos usados no mês**.
+- **Registrar saída**: uma carga para um retiro, com um ou mais produtos (tipo de suplemento + quantidade em sacos
+  ou kg; o app converte pelo peso do saco). Dá para corrigir e apagar.
+- **Quem registra**: técnico e administrador. Capataz e observador veem a calculadora e os registros.
+- **Logística**: quando há saída registrada no app para o retiro e mês, ela **vale mais** que a do cabeçalho da
+  planilha (marcada "app" na conciliação e no estoque teórico).
+
 ## Aba Retiros
 - Lista os retiros que aparecem nas planilhas e lançamentos. No primeiro acesso, a **área útil** vem do cabeçalho da
   planilha mais recente: confira e clique em **Salvar retiros**.
@@ -136,6 +148,7 @@ Com `config.js` vazio, o app funciona em **modo local**: as planilhas inseridas 
     nunca menos que 7 dias.
   - Média: do retiro no mês (5+ intervalos); senão da fazenda no mês; senão da fazenda nos 3 meses anteriores.
     Intervalos acima de 30 dias nunca entram na média.
+  - Pastos escritos de jeitos diferentes são o mesmo (espaços e zeros à esquerda não contam: 07 = 7, PQ 01 = PQ1).
   - Se o trato seguinte tem **exatamente o mesmo nº de cabeças**, é o mesmo lote atrasado: vale o intervalo real
     (até 15 dias; MUB até 30).
   - O último trato de cada pasto também vira saída presumida se a data mais recente do retiro já passou do limite.

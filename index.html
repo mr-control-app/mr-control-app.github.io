@@ -135,6 +135,12 @@ svg .axis{stroke:var(--line)}
 .sp-d:hover,.sp-d:focus-visible{transform:scale(1.5);opacity:1;outline:none;z-index:2}
 .sp-ax{position:relative;height:16px;color:var(--muted);font-size:11px}.sp-ax span{position:absolute;white-space:nowrap}
 .g-leg{margin-top:10px}
+.fb-item{display:grid;grid-template-columns:1fr 110px auto 40px;gap:8px;align-items:center;margin-bottom:8px}
+.fb-item select,.fb-item input{font-size:16px;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0}
+.fb-un{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}.fb-un button{border:0;background:var(--surface);color:var(--ink);padding:9px 10px;font:500 14px var(--body);cursor:pointer}
+.fb-un button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+.fb-un button{flex:1}
+@media (max-width:600px){.fb-item{grid-template-columns:1fr 90px 40px;padding:8px;border:1px solid var(--line);border-radius:12px}.fb-item .fb-un{grid-column:1/3}}
 .lembrar{justify-content:flex-start;margin:2px 0 6px}.lembrar .small{color:var(--muted)}
 .pe-grupo{margin:14px 0 4px;font:600 14px var(--display);display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:4px}.pe-grupo:first-child{margin-top:0}
 .pe-ret{margin:4px 0 8px 24px;display:flex;flex-wrap:wrap;gap:4px 14px}.pe-ret label{font-size:13px}
@@ -269,6 +275,7 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
     <a href="#logistica">Logística</a>
     <a href="#auditoria">Auditoria</a>
     <a href="#formulas">Fórmulas e batidas</a>
+    <a href="#fabrica">Fábrica</a>
     <a href="#retiros">Retiros</a>
     <a href="#planilhas">Planilhas</a>
     <a href="#ajustes">Ajustes</a>
@@ -362,7 +369,7 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
     </div>
     <div class="card"><h2>Custo</h2><p class="note">Preço por kg dos Ajustes ou, quando houver, o custo da fórmula ligada ao produto (aba Fórmulas e batidas). Excedente = kg consumidos acima do limite máximo.</p><div class="grid g4" id="cost"></div></div>
     <h2 class="det-tit">Detalhamento</h2>
-    <div class="card"><h2>Conciliação saída de fábrica × fornecido</h2><p class="note">Verde: fornecido entre 90% e 110% da saída. Estoque teórico positivo = saiu da fábrica e não foi lançado no cocho.</p><div class="scroll" id="concil"></div></div>
+    <div class="card"><h2>Conciliação saída de fábrica × fornecido</h2><p class="note">Verde: fornecido entre 90% e 110% da saída. Estoque teórico positivo = saiu da fábrica e não foi lançado no cocho. "app" = saída registrada na aba Fábrica (vale mais que a da planilha).</p><div class="scroll" id="concil"></div></div>
     <div class="card"><h2>Previsão por retiro e produto</h2><div class="scroll" id="prev"></div></div>
   </section>
 
@@ -447,6 +454,47 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
     <div class="grid g2" id="fmLista" style="align-items:start"></div>
     <div class="card"><h2>Compra de insumos para o próximo mês</h2><p class="note">Batidas do planejamento × kg de cada insumo na fórmula.</p><div class="scroll" id="fmCompra"></div></div>
     <div class="fm-barra fm-ed" id="fmBarra" hidden><span id="fmSujo">Alterações não salvas</span><button class="btn" id="fmDesfazer">Desfazer</button><button class="btn primary" id="fmSalvar">Salvar fórmulas e preços</button></div>
+  </section>
+
+  <section class="view" id="v-fabrica">
+    <div class="notice" id="fbAviso" hidden></div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card" id="fbCalc"><h2>Calculadora da batida</h2>
+        <p class="note">Escolha a fórmula e o tamanho do misturador: aparecem os kg de cada insumo.</p>
+        <div class="lc-passo" style="border-top:0;padding-top:0"><div class="small">Fórmula</div><div class="chips" id="fbForm"></div></div>
+        <div class="fm-top">
+          <div class="field"><label for="fbMist">Tamanho do misturador (kg)</label><input class="lc-in lc-num" id="fbMist" type="number" inputmode="decimal" min="1" step="1" style="font-size:24px"><div class="chips" id="fbMistChips" style="margin-top:6px"></div></div>
+          <div class="field"><label for="fbBat">Nº de batidas</label><div class="stepper"><button type="button" class="st-b" data-fbb="-1" aria-label="Menos uma batida">−</button><input class="lc-in lc-num" id="fbBat" type="number" inputmode="numeric" min="1" step="1" value="1" style="font-size:24px"><button type="button" class="st-b" data-fbb="1" aria-label="Mais uma batida">+</button></div></div>
+        </div>
+        <div id="fbRes"></div>
+        <div class="row" id="fbAcoes" style="margin-top:12px"><button class="btn" id="fbPrint">Imprimir</button></div>
+        <div class="fb-ed" id="fbProdBox" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+          <div class="small" style="margin-bottom:6px">Registrar esta produção</div>
+          <div class="chips"><button type="button" class="chip" data-pdia="0">Hoje</button><button type="button" class="chip" data-pdia="1">Ontem</button><input class="lc-in" id="fbPData" type="date" style="max-width:180px;padding:8px 10px;font-size:15px"></div>
+          <input class="lc-in" id="fbPObs" placeholder="Observação (opcional)" style="margin-top:8px;font-size:15px;padding:8px 10px">
+          <button class="btn primary" id="fbPSalvar" style="margin-top:8px">Registrar produção</button><span class="small" id="fbPMsg" role="status" style="margin-left:8px"></span>
+        </div>
+      </div>
+      <div class="card fb-ed" id="fbSaida"><h2 id="fbSTit">Registrar saída</h2>
+        <p class="note">Uma carga para um retiro, com um ou mais produtos.</p>
+        <div class="small">Data</div>
+        <div class="chips" style="margin:4px 0 10px"><button type="button" class="chip" data-sdia="0">Hoje</button><button type="button" class="chip" data-sdia="1">Ontem</button><button type="button" class="chip" data-sdia="2">Anteontem</button><input class="lc-in" id="fbSData" type="date" style="max-width:180px;padding:8px 10px;font-size:15px"></div>
+        <div class="small">Retiro de destino</div>
+        <div class="chips" id="fbSRet" style="margin:4px 0 10px"></div>
+        <div class="small">Produtos</div>
+        <div id="fbItens"></div>
+        <button type="button" class="btn" id="fbAddItem" style="margin-top:6px">+ Produto</button>
+        <div class="lc-resumo" id="fbSTot" style="margin-top:12px"></div>
+        <input class="lc-in" id="fbSObs" placeholder="Observação (placa, motorista…)" style="font-size:15px;padding:8px 10px">
+        <div class="row" style="margin-top:10px"><button class="btn primary lc-go" id="fbSSalvar" style="width:auto;flex:1">Registrar saída</button><button class="btn" id="fbSCancelar" hidden>Cancelar correção</button></div>
+        <div class="lc-msg" id="fbSMsg" role="status"></div>
+      </div>
+    </div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card"><div class="row" style="justify-content:space-between"><h2>Saídas registradas</h2><span class="small" id="fbSConta"></span></div><div id="fbSLista"></div></div>
+      <div class="card"><div class="row" style="justify-content:space-between"><h2>Produção registrada</h2><span class="small" id="fbPConta"></span></div><div id="fbPLista"></div>
+        <h2 style="margin-top:16px">Insumos usados no mês</h2><p class="note" id="fbInsNote"></p><div id="fbIns"></div></div>
+    </div>
   </section>
 
   <section class="view" id="v-retiros">
@@ -555,6 +603,7 @@ const DEFAULT_CFG={
 let CFG=loadCfg();
 let FM=null,FM_SUJO=false;   // rascunho da aba Fórmulas e batidas
 let RT=null,RT_SUJO=false;   // rascunho da aba Retiros
+let FAB={saidas:[],producao:[]};const SAI_APP=new Map();   // fábrica; SAI_APP: "RETIRO|aaaamm" → sacos que saíram (registrados no app)
 const RET_CAPS=new Map();    // "fazenda|retiro" → capatazes liberados (vem junto com os dados da fazenda)
 function capatazesDe(fid,l){for(const k of [...RET_CAPS.keys()])if(k.startsWith(fid+"|"))RET_CAPS.delete(k);
   for(const c of l||[])for(const r of c.retiros||[]){const k=fid+"|"+up(r);RET_CAPS.set(k,(RET_CAPS.get(k)||[]).concat(c.nome));}}
@@ -755,7 +804,9 @@ function animaisSup(rows){
     tot+=s;}
   return tot/meses.size;
 }
-function saidaFabrica(rows){let s=0;for(const [,g] of groupBy(rows,r=>r.retiro+"|"+r.mesKey))s+=Math.max(0,...g.map(r=>r.saida||0));return s;}
+// saída de fábrica do retiro no mês: a registrada no app (aba Fábrica) vale mais que a do cabeçalho da planilha
+function saidaRetMes(g){const k=g[0].retiro+"|"+g[0].mesKey;return SAI_APP.has(k)?SAI_APP.get(k):Math.max(0,...g.map(r=>r.saida||0));}
+function saidaFabrica(rows){let s=0;for(const [,g] of groupBy(rows,r=>r.retiro+"|"+r.mesKey))s+=saidaRetMes(g);return s;}
 // área útil cadastrada na aba Retiros (soma dos pastos, se houver); null = usa a da planilha
 function retiroCad(nome,c=CFG){return (c.retiros||[]).find(x=>x.nome===nome)||null;}
 // pastos que já apareceram nos lançamentos (planilhas e app) — nomes congelados; um por pasto, com a grafia mais usada
@@ -1057,8 +1108,8 @@ function render(){
   document.getElementById("kLog").innerHTML=kpi("Saída de fábrica",f0(sf),"sacos","acc")+kpi("Sacos fornecidos",f0(sac),f0(sum(rows,r=>r.kg))+" kg","acc")+
     kpi("Fornecido / saída",pc(div(sac,sf)),"ideal entre 90% e 110%",div(sac,sf)==null?"":(div(sac,sf)>1.1?"high":div(sac,sf)<0.9?"low":"ok"))+
     kpi("Intervalo entre tratos",f1(iv.length?sum(iv,r=>r.diasV)/iv.length:null)+" dias","média dos intervalos válidos","acc");
-  const cc=[...groupBy(rows,r=>r.retiro+"|"+r.mesKey)].map(([k,g])=>{const s=Math.max(0,...g.map(r=>r.saida||0));const f=sum(g,r=>r.sacos);return {ret:g[0].retiro,mes:g[0].mes,mk:g[0].mesKey,s,f,r:div(f,s)};}).sort((a,b)=>a.ret.localeCompare(b.ret)||a.mk-b.mk);
-  document.getElementById("concil").innerHTML=table([{t:"Retiro",f:r=>esc(r.ret)},{t:"Mês",f:r=>esc(r.mes)},{t:"Saída fábrica",n:1,f:r=>f0(r.s)},{t:"Fornecido",n:1,f:r=>f0(r.f)},
+  const cc=[...groupBy(rows,r=>r.retiro+"|"+r.mesKey)].map(([k,g])=>{const s=saidaRetMes(g);const f=sum(g,r=>r.sacos);return {ret:g[0].retiro,mes:g[0].mes,mk:g[0].mesKey,s,f,r:div(f,s),app:SAI_APP.has(k)};}).sort((a,b)=>a.ret.localeCompare(b.ret)||a.mk-b.mk);
+  document.getElementById("concil").innerHTML=table([{t:"Retiro",f:r=>esc(r.ret)},{t:"Mês",f:r=>esc(r.mes)},{t:"Saída fábrica",n:1,f:r=>f0(r.s)+(r.app?' <span class="small" title="Registrada na aba Fábrica">app</span>':"")},{t:"Fornecido",n:1,f:r=>f0(r.f)},
     {t:"Fornecido/Saída",n:1,f:r=>r.r==null?"–":`<span class="pill p-${r.r>1.1?"high":r.r<0.9?"low":"ok"}">${pc(r.r)}</span>`},{t:"Estoque teórico",n:1,f:r=>f0(r.s-r.f)}],cc);
   const pv=previsao(rows);document.getElementById("prevNote").textContent=pv.mes?`Para ${pv.mes}: animais e meta da linha mais recente de cada pasto no último mês filtrado.`:"";
   document.getElementById("prev").innerHTML=table([{t:"Retiro",f:r=>esc(r.ret)},{t:"Produto",f:r=>esc(r.tipo)},{t:"Sacos",n:1,f:r=>`<b>${f0(r.sacos)}</b>`}],pv.linhas.sort((a,b)=>a.ret.localeCompare(b.ret)||a.tipo.localeCompare(b.tipo)));
@@ -1095,8 +1146,8 @@ function showPasto(k){
 }
 
 /* ======================= NAVEGAÇÃO ======================= */
-const VIEWS=["visao","lancamentos","formulas","retiros","relatorio","pastos","capatazes","tendencia","logistica","auditoria","planilhas","ajustes","fazendas","pessoas"];
-const SEM_FILTRO=["lancamentos","formulas","retiros","planilhas","ajustes","fazendas","pessoas"];
+const VIEWS=["visao","lancamentos","formulas","fabrica","retiros","relatorio","pastos","capatazes","tendencia","logistica","auditoria","planilhas","ajustes","fazendas","pessoas"];
+const SEM_FILTRO=["lancamentos","formulas","fabrica","retiros","planilhas","ajustes","fazendas","pessoas"];
 function route(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"visao";
   if((v==="fazendas"||v==="pessoas")&&!(USER&&USER.admin))v="visao";
   VIEWS.forEach(n=>document.getElementById("v-"+n).classList.toggle("on",n===v));
@@ -1106,6 +1157,7 @@ function route(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slic
   if(v==="lancamentos")renderLanc();
   if(v==="formulas")renderFormulas();
   if(v==="retiros")renderRetiros();
+  if(v==="fabrica")renderFabrica();
   if(v==="fazendas")carregarFazendasAdm();
   if(v==="pessoas")carregarPessoas();
   if(v==="ajustes")carregarHistCfg();}
@@ -1119,7 +1171,9 @@ function msg(html,warn){const m=$("#msg");m.className="notice"+(warn?" warn":"")
 const BANCO=window.MRC_CFG||{};
 const ONLINE=!!(BANCO.url&&BANCO.chave);
 class ErroAPI extends Error{constructor(m,c){super(m);this.cod=c;}}
-const ERROS_API={data_futura:"A data não pode ser no futuro.",data_antiga:"Data anterior a 2020: confira o ano.",animais_invalido:"Informe o número de animais (1 ou mais).",
+const ERROS_API={saida_sem_itens:"Coloque ao menos um produto na saída.",quantidade_invalida:"Quantidade inválida (precisa ser maior que zero).",retiro_obrigatorio:"Escolha o retiro de destino.",
+  saida_inexistente:"Essa saída já tinha sido apagada.",saida_invalida:"Saída com dados inválidos.",producao_invalida:"Produção com dados inválidos.",producao_inexistente:"Essa produção já tinha sido apagada.",
+  formula_obrigatoria:"Escolha a fórmula.",misturador_invalido:"Informe o tamanho do misturador (kg).",batidas_invalidas:"Número de batidas inválido (1 a 1000).",data_invalida:"Data inválida.",data_futura:"A data não pode ser no futuro.",data_antiga:"Data anterior a 2020: confira o ano.",animais_invalido:"Informe o número de animais (1 ou mais).",
   sacos_invalido:"Informe quantos sacos (mais que zero).",peso_invalido:"Peso fora do normal (20 a 1500 kg).",pasto_obrigatorio:"Informe o retiro e o número do pasto.",
   tipo_obrigatorio:"Informe o tipo de sal.",lancamento_invalido:"Lançamento com dados inválidos.",lancamento_inexistente:"Esse lançamento já tinha sido apagado.",senha_curta:"A senha da equipe precisa ter pelo menos 6 caracteres.",senha_repetida:"Essa senha já é usada por outra fazenda. Escolha outra.",
   codigo_invalido:"Código inválido: use letras minúsculas, números e hífen (ex.: mafra).",nome_obrigatorio:"Informe o nome.",senha_equipe_obrigatoria:"Informe a senha da equipe.",
@@ -1176,6 +1230,7 @@ function setDados(abas,src,lanc){
   if($("#v-lancamentos").classList.contains("on"))renderLanc();
   if($("#v-formulas").classList.contains("on"))renderFormulas();
   if($("#v-retiros").classList.contains("on"))renderRetiros();
+  if($("#v-fabrica").classList.contains("on"))renderFabrica();
 }
 function cfgDe(dados){if(!FM_SUJO)FM=null;if(!RT_SUJO)RT=null;return Object.assign(structuredClone(DEFAULT_CFG),dados||{});}
 
@@ -1229,10 +1284,10 @@ async function abrirFazenda(fid){
   if(FAZ!==fid){FM=null;FM_SUJO=false;$("#fmBarra").hidden=true;RT=null;RT_SUJO=false;$("#rtBarra").hidden=true;}
   FAZ=fid;LS.set("fazenda",fid);const nome=(FAZS.find(f=>f.id===fid)||{}).nome||fid;
   const cache=await IDB.get("faz:"+fid);
-  if(cache){capatazesDe(fid,cache.capatazes);CFG=cfgDe(cache.config);CFG_INFO=cache;renderCfg();setDados(cache.abas||[],nome,cache.lancamentos||[]);msg("Atualizando…");}
-  else{CFG=cfgDe(null);renderCfg();setDados([],nome,[]);msg("Carregando as planilhas da fazenda…");}
+  if(cache){capatazesDe(fid,cache.capatazes);setFab(cache);CFG=cfgDe(cache.config);CFG_INFO=cache;renderCfg();setDados(cache.abas||[],nome,cache.lancamentos||[]);msg("Atualizando…");}
+  else{setFab({});CFG=cfgDe(null);renderCfg();setDados([],nome,[]);msg("Carregando as planilhas da fazenda…");}
   try{const d=await rpc("dados",{p_token:SESSAO.token,p_fazenda:fid});if(FAZ!==fid)return;
-    await IDB.set("faz:"+fid,d);capatazesDe(fid,d.capatazes);CFG=cfgDe(d.config);CFG_INFO=d;renderCfg();setDados(d.abas||[],nome,d.lancamentos||[]);mostrarSituacao();enviarFila();}
+    await IDB.set("faz:"+fid,d);capatazesDe(fid,d.capatazes);setFab(d);CFG=cfgDe(d.config);CFG_INFO=d;renderCfg();setDados(d.abas||[],nome,d.lancamentos||[]);mostrarSituacao();enviarFila();}
   catch(e){if(e.cod==="sessao")return sessaoCaiu();
     msg(cache?`Sem conexão: mostrando a cópia salva neste aparelho (${new Date(cache.gerado_em).toLocaleString("pt-BR")}).`:esc(e.message),true);}
 }
@@ -1695,6 +1750,142 @@ $("#rtSalvar").onclick=async()=>{
   RT=structuredClone(CFG.retiros||[]);if($("#v-retiros").classList.contains("on"))renderRetiros();
 };
 
+
+/* ======================= FÁBRICA ======================= */
+function setFab(d){FAB={saidas:(d&&d.fabrica_saidas)||(d&&d.saidas)||[],producao:(d&&d.fabrica_producao)||(d&&d.producao)||[]};
+  SAI_APP.clear();for(const x of FAB.saidas){const dt=String(x.data).slice(0,10),k=up(x.retiro)+"|"+(+dt.slice(0,4)*100+ +dt.slice(5,7));
+    SAI_APP.set(k,(SAI_APP.get(k)||0)+(x.itens||[]).reduce((s,i)=>s+(+i.sacos||0),0));}}
+const podeFab=()=>!ONLINE||!!(USER&&USER.editor);
+let FB_FORM=null,FB_EDIT=null,FB_ITENS=[{tipo:"",qtd:null,un:"sacos"}],FB_RET="";
+const mistKey=()=>"mist:"+(FAZ||"local");
+function fbFormulas(){return (CFG.formulas||[]).filter(f=>calcFormula(f).kg>0);}
+// batida escalada para o misturador: kg de cada insumo = kg na fórmula × misturador ÷ total da fórmula
+function fbEscala(f,mist,bat){const c=calcFormula(f),m=new Map((CFG.insumos||[]).map(i=>[i.id,i]));if(!c.kg||!(mist>0))return null;
+  const fat=mist/c.kg,itens=(f.itens||[]).filter(it=>+it.kg>0).map(it=>{const i=m.get(it.ins)||{};return {nome:i.nome||"(insumo apagado)",kg:(+it.kg)*fat,tot:(+it.kg)*fat*bat,pct:(+it.kg)/c.kg};});
+  const prod=(CFG.produtos||[]).find(p=>p.chave===f.produto),saco=prod?prod.saco:30;
+  return {itens,mist,bat,saco,sacos:mist/saco,ckg:c.ckg};}
+function renderFabrica(){
+  const ed=podeFab();document.querySelectorAll("#v-fabrica .fb-ed").forEach(e=>e.hidden=!ed);
+  $("#fbAviso").hidden=ed;$("#fbAviso").textContent=ed?"":"Só técnicos e administradores registram saídas e produção. Você pode usar a calculadora e ver os registros.";
+  const fs=fbFormulas();if(FB_FORM&&!fs.some(f=>f.id===FB_FORM))FB_FORM=null;if(!FB_FORM&&fs.length)FB_FORM=fs[0].id;
+  $("#fbForm").innerHTML=fs.length?fs.map(f=>`<button type="button" class="chip" data-fbf="${esc(f.id)}" aria-pressed="${f.id===FB_FORM}">${esc(f.nome||"(sem nome)")}</button>`).join("")
+    :'<span class="small">Nenhuma fórmula com insumos. Cadastre na aba <a href="#formulas">Fórmulas e batidas</a>.</span>';
+  document.querySelectorAll("[data-fbf]").forEach(b=>b.onclick=()=>{FB_FORM=b.dataset.fbf;renderFabrica();});
+  const rec=LS.get(mistKey())||[];if(!$("#fbMist").value&&rec.length)$("#fbMist").value=rec[0];
+  $("#fbMistChips").innerHTML=rec.map(v=>`<button type="button" class="chip" data-mist="${v}" style="min-height:36px;padding:6px 12px;font-size:14px">${f0(v)} kg</button>`).join("");
+  document.querySelectorAll("[data-mist]").forEach(b=>b.onclick=()=>{$("#fbMist").value=b.dataset.mist;fbCalc();});
+  const hoje=diaLocal();for(const id of ["fbPData","fbSData"]){const d=$("#"+id);d.max=hoje;d.min="2020-01-01";if(!d.value||d.value>hoje)d.value=hoje;}
+  fbCalc();fbRenderSaidaForm();fbListas();
+}
+function fbCalc(){
+  const f=fbFormulas().find(x=>x.id===FB_FORM),mist=toNum($("#fbMist").value),bat=Math.max(1,Math.round(toNum($("#fbBat").value)||1));
+  const e=f&&fbEscala(f,mist,bat);$("#fbPSalvar").disabled=!e;$("#fbPrint").disabled=!e;
+  if(!f){$("#fbRes").innerHTML="";return;}
+  if(!e){$("#fbRes").innerHTML=vazio("Informe o tamanho do misturador.");return;}
+  $("#fbRes").innerHTML=`<div class="scroll"><table><thead><tr><th>Insumo</th><th class="n">kg por batida</th>${bat>1?`<th class="n">kg em ${bat} batidas</th>`:""}<th class="n">%</th></tr></thead><tbody>${
+      e.itens.map(i=>`<tr><td><b>${esc(i.nome)}</b></td><td class="n num"><b>${f1(i.kg)}</b></td>${bat>1?`<td class="n num">${f1(i.tot)}</td>`:""}<td class="n num">${pc(i.pct,1)}</td></tr>`).join("")
+    }<tr><td><b>Total</b></td><td class="n num"><b>${f0(e.mist)}</b></td>${bat>1?`<td class="n num"><b>${f0(e.mist*bat)}</b></td>`:""}<td class="n num">100%</td></tr></tbody></table></div>
+    <div class="fm-tot" style="grid-template-columns:repeat(3,1fr)"><div><span>Rende por batida</span><b>${fS(Math.round(e.sacos*10)/10)} sacos</b></div><div><span>Total (${bat} batida${bat>1?"s":""})</span><b>${fS(Math.round(e.sacos*bat*10)/10)} sacos</b></div>
+      <div><span>Custo por batida</span><b>${e.ckg==null?"–":brl(e.ckg*e.mist)}</b></div></div><p class="small" style="margin-top:6px">Saco de ${f0(e.saco)} kg (produto ${esc(f.produto||"não ligado: 30 kg")}).</p>`;
+}
+$("#fbMist").addEventListener("input",fbCalc);$("#fbBat").addEventListener("input",fbCalc);
+document.querySelectorAll("[data-fbb]").forEach(b=>b.onclick=()=>{const i=$("#fbBat");i.value=Math.max(1,(Math.round(toNum(i.value))||1)+(+b.dataset.fbb));fbCalc();});
+document.querySelectorAll("[data-pdia]").forEach(b=>b.onclick=()=>{$("#fbPData").value=diaLocal(+b.dataset.pdia);});
+function lembrarMist(v){const l=[v,...(LS.get(mistKey())||[]).filter(x=>x!==v)].slice(0,5);LS.set(mistKey(),l);}
+$("#fbPrint").onclick=()=>{
+  const f=fbFormulas().find(x=>x.id===FB_FORM),mist=toNum($("#fbMist").value),bat=Math.max(1,Math.round(toNum($("#fbBat").value)||1)),e=f&&fbEscala(f,mist,bat);if(!e)return;lembrarMist(mist);
+  const html=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Batida ${esc(f.nome)}</title><style>body{font:15px system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}
+    table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #999;padding:8px 10px;text-align:left}td.n,th.n{text-align:right}tr:last-child td{font-weight:700}p{margin:4px 0}</style></head><body>
+    <h1>Mr. Control · ${esc(f.nome)}</h1><p>Misturador de <b>${f0(mist)} kg</b> · ${bat} batida(s) · rende ${fS(Math.round(e.sacos*10)/10)} sacos de ${f0(e.saco)} kg por batida</p><p>${esc(FAZS.find(x=>x.id===FAZ)?.nome||"")} · ${dtS(diaLocal())}</p>
+    <table><tr><th>Insumo</th><th class="n">kg por batida</th>${bat>1?`<th class="n">kg em ${bat} batidas</th>`:""}<th>Conferido</th></tr>
+    ${e.itens.map(i=>`<tr><td>${esc(i.nome)}</td><td class="n">${f1(i.kg)}</td>${bat>1?`<td class="n">${f1(i.tot)}</td>`:""}<td></td></tr>`).join("")}
+    <tr><td>Total</td><td class="n">${f0(mist)}</td>${bat>1?`<td class="n">${f0(mist*bat)}</td>`:""}<td></td></tr></table>${f.obs?`<p style="margin-top:12px"><b>Observações:</b> ${esc(f.obs)}</p>`:""}</body></html>`;
+  const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
+  fr.contentDocument.open();fr.contentDocument.write(html);fr.contentDocument.close();
+  setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(err){toast("Não consegui abrir a impressão.");}setTimeout(()=>fr.remove(),60000);},150);
+};
+async function fbGravar(fn,body,local){   // grava no banco (ou no aparelho, sem banco) e recarrega
+  if(ONLINE){await rpc(fn,Object.assign({p_token:SESSAO.token,p_fazenda:FAZ},body));const d=await rpc("dados",{p_token:SESSAO.token,p_fazenda:FAZ});
+    setFab(d);const c=await IDB.get("faz:"+FAZ);if(c){c.fabrica_saidas=d.fabrica_saidas;c.fabrica_producao=d.fabrica_producao;await IDB.set("faz:"+FAZ,c);}}
+  else{local();await IDB.set("local-fab",FAB);setFab(FAB);}
+  setDados(ABAS,SRC);}
+$("#fbPSalvar").onclick=async()=>{
+  const f=fbFormulas().find(x=>x.id===FB_FORM),mist=toNum($("#fbMist").value),bat=Math.max(1,Math.round(toNum($("#fbBat").value)||1)),e=f&&fbEscala(f,mist,bat);if(!e)return;
+  const data=$("#fbPData").value;if(!data||data>diaLocal()){$("#fbPMsg").textContent="A data não pode ser no futuro.";return;}
+  const prod={data,formula:f.nome||"(sem nome)",misturador_kg:mist,batidas:bat,itens:e.itens.map(i=>({insumo:i.nome,kg:Math.round(i.tot*10)/10})),obs:$("#fbPObs").value.trim()};
+  $("#fbPSalvar").disabled=true;$("#fbPMsg").textContent="Registrando…";
+  lembrarMist(mist);
+  try{await fbGravar("fabrica_salvar_producao",{p_prod:prod},()=>FAB.producao.unshift(Object.assign({id:"l"+Date.now(),autor:"este aparelho",criado_em:new Date().toISOString()},prod)));
+    $("#fbPObs").value="";$("#fbPMsg").textContent="";toast(`Produção registrada: ${bat} batida(s) de ${f.nome}.`);}
+  catch(err){if(err.cod==="sessao")return sessaoCaiu();$("#fbPMsg").textContent=err.message;}finally{$("#fbPSalvar").disabled=false;}
+};
+// ---------- saída
+function fbItemCalc(it){const ps=pesoSacoDe(it.tipo),q=+it.qtd||0;return it.un==="kg"?{sacos:q/ps,kg:q,ps}:{sacos:q,kg:q*ps,ps};}
+function fbRenderSaidaForm(){
+  if(!podeFab())return;
+  const rets=retirosConhecidos();if(FB_RET&&!rets.includes(FB_RET)&&!FB_EDIT)FB_RET="";
+  $("#fbSRet").innerHTML=rets.map(r=>`<button type="button" class="chip" data-sret="${esc(r)}" aria-pressed="${r===FB_RET}">${esc(r)}</button>`).join("")||'<span class="small">Nenhum retiro ainda.</span>';
+  document.querySelectorAll("[data-sret]").forEach(b=>b.onclick=()=>{FB_RET=b.dataset.sret;fbRenderSaidaForm();});
+  const tipos=tiposConhecidos();
+  $("#fbItens").innerHTML=FB_ITENS.map((it,j)=>`<div class="fb-item" data-it="${j}"><select data-fi="tipo" aria-label="Tipo de suplemento"><option value="">Tipo de suplemento…</option>${[...new Set([...tipos,...(it.tipo&&!tipos.includes(it.tipo)?[it.tipo]:[])])].map(t=>`<option${t===it.tipo?" selected":""}>${esc(t)}</option>`).join("")}</select>
+      <input data-fi="qtd" type="number" inputmode="decimal" min="0" step="0.5" value="${it.qtd??""}" placeholder="Qtd" aria-label="Quantidade">
+      <div class="fb-un" role="group" aria-label="Unidade"><button type="button" data-un="sacos" aria-pressed="${it.un!=="kg"}">sacos</button><button type="button" data-un="kg" aria-pressed="${it.un==="kg"}">kg</button></div>
+      <button type="button" class="btn" data-delit aria-label="Tirar produto"${FB_ITENS.length<2?" disabled":""}>×</button></div>`).join("");
+  $("#fbSTit").textContent=FB_EDIT?"Corrigir saída":"Registrar saída";$("#fbSSalvar").textContent=FB_EDIT?"Salvar correção":"Registrar saída";$("#fbSCancelar").hidden=!FB_EDIT;
+  fbTotal();
+}
+function fbTotal(){const v=FB_ITENS.filter(it=>it.tipo&&+it.qtd>0).map(it=>Object.assign({tipo:it.tipo},fbItemCalc(it)));
+  $("#fbSTot").innerHTML=v.length?`<span class="rp">${esc(FB_RET||"Escolha o retiro")}</span>`+v.map(x=>`${esc(x.tipo)}: <b>${fS(Math.round(x.sacos*10)/10)} sacos</b> = ${f0(x.kg)} kg`).join("<br>")
+    +(v.length>1?`<br>Total: <b>${fS(Math.round(v.reduce((s,x)=>s+x.sacos,0)*10)/10)} sacos · ${f0(v.reduce((s,x)=>s+x.kg,0))} kg</b>`:""):"";}
+$("#fbItens").addEventListener("input",e=>{const r=e.target.closest("[data-it]");if(!r)return;const it=FB_ITENS[+r.dataset.it];if(e.target.dataset.fi==="tipo")it.tipo=e.target.value;else if(e.target.dataset.fi==="qtd")it.qtd=toNum(e.target.value);fbTotal();});
+$("#fbItens").addEventListener("change",e=>{if(e.target.dataset.fi==="tipo"){const r=e.target.closest("[data-it]");FB_ITENS[+r.dataset.it].tipo=e.target.value;fbTotal();}});
+$("#fbItens").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const r=b.closest("[data-it]"),it=FB_ITENS[+r.dataset.it];
+  if(b.dataset.un){it.un=b.dataset.un;fbRenderSaidaForm();}else if(b.hasAttribute("data-delit")&&FB_ITENS.length>1){FB_ITENS.splice(+r.dataset.it,1);fbRenderSaidaForm();}});
+$("#fbAddItem").onclick=()=>{FB_ITENS.push({tipo:"",qtd:null,un:"sacos"});fbRenderSaidaForm();const l=$("#fbItens .fb-item:last-child select");l&&l.focus();};
+document.querySelectorAll("[data-sdia]").forEach(b=>b.onclick=()=>{$("#fbSData").value=diaLocal(+b.dataset.sdia);});
+function fbLimpar(){FB_EDIT=null;FB_ITENS=[{tipo:"",qtd:null,un:"sacos"}];$("#fbSObs").value="";$("#fbSData").value=diaLocal();fbRenderSaidaForm();}
+$("#fbSCancelar").onclick=()=>{fbLimpar();$("#fbSMsg").textContent="";};
+$("#fbSSalvar").onclick=async()=>{
+  const data=$("#fbSData").value,itens=FB_ITENS.filter(it=>it.tipo||+it.qtd>0);
+  const prob=!FB_RET?"Escolha o retiro de destino.":!itens.length?"Coloque ao menos um produto.":itens.some(it=>!it.tipo)?"Escolha o tipo de cada produto.":itens.some(it=>!(+it.qtd>0))?"Informe a quantidade de cada produto.":
+    !data||data>diaLocal()?"A data não pode ser no futuro.":null;
+  if(prob){$("#fbSMsg").textContent=prob;return;}
+  const saida={data,retiro:FB_RET,obs:$("#fbSObs").value.trim(),itens:itens.map(it=>{const c=fbItemCalc(it);return {tipo:up(it.tipo),sacos:Math.round(c.sacos*100)/100,kg:Math.round(c.kg*10)/10,unidade:it.un};})};
+  $("#fbSSalvar").disabled=true;$("#fbSMsg").textContent="Registrando…";const ed=FB_EDIT;
+  try{await fbGravar("fabrica_salvar_saida",{p_id:ed&&ONLINE?+ed:null,p_saida:saida},()=>{if(ed)FAB.saidas=FAB.saidas.filter(x=>String(x.id)!==String(ed));
+      FAB.saidas.unshift(Object.assign({id:ed||"l"+Date.now(),autor:"este aparelho",criado_em:new Date().toISOString()},saida));});
+    toast(ed?"Saída corrigida.":`Saída registrada para ${FB_RET}.`);fbLimpar();$("#fbSMsg").textContent="";}
+  catch(err){if(err.cod==="sessao")return sessaoCaiu();$("#fbSMsg").textContent=err.message;}finally{$("#fbSSalvar").disabled=false;}
+};
+function fbListas(){
+  const ed=podeFab(),DS=["dom","seg","ter","qua","qui","sex","sáb"];
+  const dia=d=>{const x=String(d).slice(0,10),dd=new Date(x+"T12:00:00");return `<div class="lc-dia">${x.slice(8,10)}/${x.slice(5,7)}<small>${DS[dd.getDay()]}</small></div>`;};
+  const sa=FAB.saidas.slice(0,150);$("#fbSConta").textContent=FAB.saidas.length?`${FAB.saidas.length} saída(s)`:"";
+  $("#fbSLista").innerHTML=sa.length?sa.map(x=>{const kg=(x.itens||[]).reduce((s,i)=>s+(+i.kg||0),0),sc=(x.itens||[]).reduce((s,i)=>s+(+i.sacos||0),0);
+    return `<div class="lc-item">${dia(x.data)}<div class="lc-txt"><b>${esc(x.retiro)}</b><span class="small">${(x.itens||[]).map(i=>`${esc(i.tipo)}: ${fS(+i.sacos)} sacos`).join(" · ")}</span>
+      <span class="small">${fS(Math.round(sc*10)/10)} sacos · ${f0(kg)} kg${x.autor?` · ${esc(x.autor)}`:""}${x.obs?` · ${esc(x.obs)}`:""}</span></div>
+      <div class="lc-acao">${ed?`<button class="btn" data-fbedit="${esc(String(x.id))}">Corrigir</button><button class="btn" data-fbdel="${esc(String(x.id))}">Apagar</button>`:""}</div></div>`;}).join("")
+    :`<div class="empty">Nenhuma saída registrada.</div>`;
+  const pr=FAB.producao.slice(0,150);$("#fbPConta").textContent=FAB.producao.length?`${FAB.producao.length} registro(s)`:"";
+  $("#fbPLista").innerHTML=pr.length?pr.map(x=>`<div class="lc-item">${dia(x.data)}<div class="lc-txt"><b>${esc(x.formula)}</b><span class="small">${x.batidas} batida(s) de ${f0(+x.misturador_kg)} kg = ${f0(x.batidas*x.misturador_kg)} kg${x.autor?` · ${esc(x.autor)}`:""}${x.obs?` · ${esc(x.obs)}`:""}</span></div>
+      <div class="lc-acao">${ed?`<button class="btn" data-fbpdel="${esc(String(x.id))}">Apagar</button>`:""}</div></div>`).join("")
+    :`<div class="empty">Nenhuma produção registrada.</div>`;
+  // insumos usados no mês mais recente com produção
+  const mk=x=>String(x.data).slice(0,7),ult=FAB.producao.length?FAB.producao.map(mk).sort().pop():null,tot=new Map();
+  for(const x of FAB.producao)if(mk(x)===ult)for(const i of x.itens||[])tot.set(i.insumo,(tot.get(i.insumo)||0)+(+i.kg||0));
+  $("#fbInsNote").textContent=ult?`${MESES[+ult.slice(5,7)-1]}/${ult.slice(0,4)}: soma das produções registradas.`:"";
+  $("#fbIns").innerHTML=tot.size?hbars([...tot].sort((a,b)=>b[1]-a[1]).map(([n,kg])=>({l:n,v:kg})),{fmt:v=>f0(v)+" kg"}):vazio("Registre produções para ver os insumos usados.");
+  document.querySelectorAll("[data-fbedit]").forEach(b=>b.onclick=()=>{const x=FAB.saidas.find(y=>String(y.id)===b.dataset.fbedit);if(!x)return;
+    FB_EDIT=b.dataset.fbedit;FB_RET=up(x.retiro);$("#fbSData").value=String(x.data).slice(0,10);$("#fbSObs").value=x.obs||"";
+    FB_ITENS=(x.itens||[]).map(i=>({tipo:i.tipo,qtd:i.unidade==="kg"?+i.kg:+i.sacos,un:i.unidade==="kg"?"kg":"sacos"}));fbRenderSaidaForm();$("#fbSaida").scrollIntoView({block:"start",behavior:"smooth"});});
+  document.querySelectorAll("[data-fbdel]").forEach(b=>b.onclick=()=>confirmar(b,"Apagar",async()=>{const id=b.dataset.fbdel;
+    try{await fbGravar("fabrica_apagar_saida",{p_id:+id},()=>{FAB.saidas=FAB.saidas.filter(x=>String(x.id)!==id);});toast("Saída apagada.");if(FB_EDIT===id)fbLimpar();}
+    catch(err){if(err.cod==="sessao")return sessaoCaiu();toast(err.message);}}));
+  document.querySelectorAll("[data-fbpdel]").forEach(b=>b.onclick=()=>confirmar(b,"Apagar",async()=>{const id=b.dataset.fbpdel;
+    try{await fbGravar("fabrica_apagar_producao",{p_id:+id},()=>{FAB.producao=FAB.producao.filter(x=>String(x.id)!==id);});toast("Produção apagada.");}
+    catch(err){if(err.cod==="sessao")return sessaoCaiu();toast(err.message);}}));
+}
+
 /* ======================= EXPORTAR ======================= */
 function baseRows(){return filtered().map(r=>({Arquivo:r.arquivo,Retiro:r.retiro,Pasto:r.pasto,Ano:r.ano,"Mês":r.mes,"Período":r.periodo,"Data Fornecimento":dt(r.data),"Próximo Trato":dt(r.prox),
   Categoria:r.cat,"Categoria Padronizada":r.catP,"Tipo de sal":r.tipo,"Quant. Animais":r.qtd,"Animais Próximo Trato":r.qProx,"Peso Estimado":r.peso,"Sacos":r.sacos,"kg Fornecidos":r.kg,"Dias":r.dias,"Dias Considerados":r.diasV,"Base da Média (saída)":r.fonteEst,"Status Intervalo":r.stInt,
@@ -1858,7 +2049,7 @@ document.getElementById("demo").onclick=loadDemo;
   if(ONLINE){const s=SESS.get();if(s&&s.token)iniciar(s);else{IDB.limpar().catch(()=>{});mostrarLogin();}return;}   // sem sessão: não deixa cópia dos dados no aparelho
   // sem banco: modo local. As planilhas inseridas ficam salvas neste aparelho.
   aplicarPapel();renderCfg();route();
-  const loc=await IDB.get("local-abas"),locL=await IDB.get("local-lanc");
+  const loc=await IDB.get("local-abas"),locL=await IDB.get("local-lanc");setFab(await IDB.get("local-fab")||{});
   if((loc&&loc.length)||(locL&&locL.length)){setDados(loc||[],"Planilhas deste aparelho",locL||[]);mostrarSituacao();}else if(typeof XLSX!=="undefined")loadDemo();
 })();
 // funcionamento sem internet (só no endereço próprio do app; a prévia do Claude não permite)

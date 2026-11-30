@@ -14,6 +14,14 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="config.js"></script>
+<script>
+// Guarda de abertura (ES5, funciona em qualquer navegador): se o script principal falhar, a página fica fechada e explica o motivo.
+(function(){
+  function falha(t){var m=document.getElementById("bootMsg"),b=document.getElementById("bootRetry");if(window.__mrcPronto||!m)return;m.innerHTML=t;if(b)b.hidden=false;}
+  window.addEventListener("error",function(e){if(e&&e.error&&e.error.name==="SyntaxError")falha("Este navegador é antigo demais para o Mr. Control.<br>Atualize o Chrome ou o Safari do aparelho (ou use outro aparelho) e tente de novo.");});
+  setTimeout(function(){falha("O Mr. Control não conseguiu abrir.<br>Verifique a internet e tente de novo. Se continuar, atualize o navegador.");},12000);
+})();
+</script>
 <style>
 /* Layout: barra de filtros fixa + abas; cada aba é um painel de cartões em grade que vira coluna única no celular. */
 :root{
@@ -168,6 +176,7 @@ table.cfg input.fm-n{width:90px}table.cfg select{padding:6px 8px;border:1px soli
 .cap li{margin:4px 0}
 td.ind{padding-left:24px;color:var(--muted)}tr.grp td{background:var(--accent-soft);font-weight:600}
 [hidden]{display:none!important}
+#boot{min-height:70vh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px;color:var(--muted)}#boot[hidden]{display:none}
 #login{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--brand)}
 .login-box{background:var(--surface);border-radius:14px;padding:28px 24px;width:100%;max-width:380px;display:grid;gap:14px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
 .login-box img{width:72px;height:72px;border-radius:16px;justify-self:center}
@@ -235,7 +244,10 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
     <div class="err" id="loginErr" role="alert"></div>
   </form>
 </section>
-<div id="appRoot">
+<div id="boot" role="status" aria-live="polite"><img src="icone-192.png" alt="" width="72" height="72"><p id="bootMsg">Carregando o Mr. Control…</p>
+  <button class="btn primary" id="bootRetry" type="button" hidden onclick="location.reload()">Tentar de novo</button></div>
+<noscript><p style="text-align:center;padding:24px">O Mr. Control precisa de JavaScript ligado no navegador.</p></noscript>
+<div id="appRoot" hidden>
 <header class="top">
   <div class="wrap">
     <div class="brand">
@@ -1170,6 +1182,9 @@ function msg(html,warn){const m=$("#msg");m.className="notice"+(warn?" warn":"")
 /* ======================= BANCO (Supabase) ======================= */
 const BANCO=window.MRC_CFG||{};
 const ONLINE=!!(BANCO.url&&BANCO.chave);
+const SEM_CONFIG=typeof window.MRC_CFG==="undefined";   // config.js não carregou (internet): NÃO cai no modo sem banco
+if(typeof window.structuredClone!=="function")window.structuredClone=o=>JSON.parse(JSON.stringify(o));   // navegadores de antes de 2022
+function pronto(){window.__mrcPronto=true;const b=$("#boot");if(b)b.hidden=true;}
 class ErroAPI extends Error{constructor(m,c){super(m);this.cod=c;}}
 const ERROS_API={saida_sem_itens:"Coloque ao menos um produto na saída.",quantidade_invalida:"Quantidade inválida (precisa ser maior que zero).",retiro_obrigatorio:"Escolha o retiro de destino.",
   saida_inexistente:"Essa saída já tinha sido apagada.",saida_invalida:"Saída com dados inválidos.",producao_invalida:"Produção com dados inválidos.",producao_inexistente:"Essa produção já tinha sido apagada.",
@@ -1254,13 +1269,13 @@ $("#btnSair").onclick=async()=>{
   b.dataset.ok="";b.textContent="Sair";FAZS.forEach(f=>setFila([],f.id));
   const tok=SESSAO&&SESSAO.token;SESSAO=null;USER=null;SESS.del();await IDB.limpar();
   if(tok)rpc("sair",{p_token:tok}).catch(()=>{});mostrarLogin();};
-function mostrarLogin(msgTxt){$("#appRoot").hidden=true;$("#login").hidden=false;$("#loginErr").textContent=msgTxt||"";
+function mostrarLogin(msgTxt){pronto();$("#appRoot").hidden=true;$("#login").hidden=false;$("#loginErr").textContent=msgTxt||"";
   const lb=LS.get("lembrar");$("#lembrar").checked=lb!==false;const u=LS.get("ultimo-usuario");if(u&&!$("#usr").value)$("#usr").value=u;
   setTimeout(()=>(u?$("#pwd"):$("#usr")).focus(),50);}
 function sessaoCaiu(){SESS.del();SESSAO=null;USER=null;mostrarLogin("Sua sessão expirou ou o acesso mudou. Entre de novo.");}
 function iniciar(s){
   SESSAO=s;USER={papel:s.papel,admin:s.papel==="adm",editor:s.papel==="adm"||s.papel==="tecnico",capataz:s.papel==="capataz",observador:s.papel==="leitor",nome:s.nome||"",pessoa:!!s.usuario};
-  $("#login").hidden=true;$("#appRoot").hidden=false;aplicarPapel();
+  pronto();$("#login").hidden=true;$("#appRoot").hidden=false;aplicarPapel();
   preencherFazendas(s.fazendas||[]);
   const ult=LS.get("fazenda");
   if(FAZS.length)abrirFazenda(FAZS.some(f=>f.id===ult)?ult:FAZS[0].id);
@@ -2046,9 +2061,10 @@ document.getElementById("demo").onclick=loadDemo;
 /* ======================= INÍCIO ======================= */
 (async()=>{
   if(typeof XLSX==="undefined"){msg("Não foi possível carregar o leitor de Excel. Verifique a conexão com a internet e recarregue a página.",true);}
+  if(SEM_CONFIG){window.__mrcPronto=true;$("#bootMsg").innerHTML="Não consegui carregar a configuração do Mr. Control.<br>Verifique a internet e tente de novo.";$("#bootRetry").hidden=false;return;}
   if(ONLINE){const s=SESS.get();if(s&&s.token)iniciar(s);else{IDB.limpar().catch(()=>{});mostrarLogin();}return;}   // sem sessão: não deixa cópia dos dados no aparelho
-  // sem banco: modo local. As planilhas inseridas ficam salvas neste aparelho.
-  aplicarPapel();renderCfg();route();
+  // sem banco (config.js vazio de propósito, para testes): modo local. As planilhas ficam salvas neste aparelho.
+  pronto();$("#appRoot").hidden=false;aplicarPapel();renderCfg();route();
   const loc=await IDB.get("local-abas"),locL=await IDB.get("local-lanc");setFab(await IDB.get("local-fab")||{});
   if((loc&&loc.length)||(locL&&locL.length)){setDados(loc||[],"Planilhas deste aparelho",locL||[]);mostrarSituacao();}else if(typeof XLSX!=="undefined")loadDemo();
 })();

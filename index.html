@@ -291,8 +291,8 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
     <a href="#retiros">Retiros</a>
     <a href="#planilhas">Planilhas</a>
     <a href="#ajustes">Ajustes</a>
-    <a href="#fazendas" class="adm-only" hidden>Fazendas</a>
-    <a href="#pessoas" class="adm-only" hidden>Pessoas</a>
+    <a href="#fazendas" class="ger-only" hidden>Fazendas</a>
+    <a href="#pessoas" class="ger-only" hidden>Pessoas</a>
   </nav>
 </div>
 
@@ -537,7 +537,8 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
           <div class="field"><label for="fzId">Código (minúsculas e hífen, ex.: mafra)</label><input id="fzId" autocapitalize="none" spellcheck="false" required></div>
           <div class="field"><label for="fzNome">Nome</label><input id="fzNome" required></div>
           <div class="field"><label for="fzSenha">Senha da equipe (6+ caracteres)</label><input id="fzSenha" type="text" autocomplete="off" placeholder=""></div>
-          <label class="chk"><input type="checkbox" id="fzAtiva" checked> Fazenda ativa</label>
+          <label class="chk" id="fzAtivaBox"><input type="checkbox" id="fzAtiva" checked> Fazenda ativa</label>
+          <p class="small" id="fzNotaTec" hidden>A fazenda que você cadastra fica liberada para você na hora. Desativar uma fazenda é só com o administrador.</p>
           <div class="row"><button class="btn primary" type="submit">Salvar fazenda</button><span class="small" id="fzMsg" role="status"></span></div>
         </form>
         <p class="note">A equipe da fazenda entra no app só com essa senha e vê apenas esta fazenda. Trocar a senha desconecta quem estava usando a antiga.</p>
@@ -1161,7 +1162,7 @@ function showPasto(k){
 const VIEWS=["visao","lancamentos","formulas","fabrica","retiros","relatorio","pastos","capatazes","tendencia","logistica","auditoria","planilhas","ajustes","fazendas","pessoas"];
 const SEM_FILTRO=["lancamentos","formulas","fabrica","retiros","planilhas","ajustes","fazendas","pessoas"];
 function route(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"visao";
-  if((v==="fazendas"||v==="pessoas")&&!(USER&&USER.admin))v="visao";
+  if((v==="fazendas"||v==="pessoas")&&!(ONLINE&&USER&&USER.editor))v="visao";
   VIEWS.forEach(n=>document.getElementById("v-"+n).classList.toggle("on",n===v));
   document.querySelectorAll("nav.tabs a").forEach(a=>{if(a.getAttribute("href")==="#"+v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
   document.querySelector(".filters").style.display=SEM_FILTRO.includes(v)?"none":"";
@@ -1186,7 +1187,8 @@ const SEM_CONFIG=typeof window.MRC_CFG==="undefined";   // config.js não carreg
 if(typeof window.structuredClone!=="function")window.structuredClone=o=>JSON.parse(JSON.stringify(o));   // navegadores de antes de 2022
 function pronto(){window.__mrcPronto=true;const b=$("#boot");if(b)b.hidden=true;}
 class ErroAPI extends Error{constructor(m,c){super(m);this.cod=c;}}
-const ERROS_API={saida_sem_itens:"Coloque ao menos um produto na saída.",quantidade_invalida:"Quantidade inválida (precisa ser maior que zero).",retiro_obrigatorio:"Escolha o retiro de destino.",
+const ERROS_API={codigo_em_uso:"Esse código já é de outra fazenda. Escolha outro.",fazenda_obrigatoria:"Marque ao menos uma das suas fazendas para o capataz.",
+  capataz_compartilhado:"Este capataz também trabalha em fazenda de outro técnico: só o administrador pode desativá-lo.",saida_sem_itens:"Coloque ao menos um produto na saída.",quantidade_invalida:"Quantidade inválida (precisa ser maior que zero).",retiro_obrigatorio:"Escolha o retiro de destino.",
   saida_inexistente:"Essa saída já tinha sido apagada.",saida_invalida:"Saída com dados inválidos.",producao_invalida:"Produção com dados inválidos.",producao_inexistente:"Essa produção já tinha sido apagada.",
   formula_obrigatoria:"Escolha a fórmula.",misturador_invalido:"Informe o tamanho do misturador (kg).",batidas_invalidas:"Número de batidas inválido (1 a 1000).",data_invalida:"Data inválida.",data_futura:"A data não pode ser no futuro.",data_antiga:"Data anterior a 2020: confira o ano.",animais_invalido:"Informe o número de animais (1 ou mais).",
   sacos_invalido:"Informe quantos sacos (mais que zero).",peso_invalido:"Peso fora do normal (20 a 1500 kg).",pasto_obrigatorio:"Informe o retiro e o número do pasto.",
@@ -1229,6 +1231,7 @@ const SESS={get(){const l=LS.get("sessao");if(l)return l;try{const v=sessionStor
 function aplicarPapel(){
   const ed=!ONLINE||(USER&&USER.editor);
   document.querySelectorAll(".adm-only").forEach(e=>e.hidden=!(USER&&USER.admin));
+  document.querySelectorAll(".ger-only").forEach(e=>e.hidden=!(ONLINE&&USER&&USER.editor));   // Fazendas e Pessoas: administrador e técnico
   document.querySelectorAll(".editor-only").forEach(e=>e.hidden=!(ONLINE&&USER&&USER.editor));
   $("#userBox").hidden=!ONLINE;$("#demo").hidden=ONLINE;
   $("#btnSenha").hidden=!(USER&&USER.pessoa);
@@ -1279,7 +1282,7 @@ function iniciar(s){
   preencherFazendas(s.fazendas||[]);
   const ult=LS.get("fazenda");
   if(FAZS.length)abrirFazenda(FAZS.some(f=>f.id===ult)?ult:FAZS[0].id);
-  else{setDados([], "sem fazenda",[]);msg(USER.admin?"Nenhuma fazenda cadastrada ainda. Cadastre a primeira na aba <b>Fazendas</b>.":"Nenhuma fazenda liberada para você. Fale com o administrador.",true);if(USER.admin)location.hash="fazendas";}
+  else{setDados([], "sem fazenda",[]);msg(USER.editor?"Nenhuma fazenda ainda. Cadastre a primeira na aba <b>Fazendas</b>.":"Nenhuma fazenda liberada para você. Fale com o administrador.",true);if(USER.editor)location.hash="fazendas";}
   route();atualizarListaFazendas();
 }
 function preencherFazendas(lista){
@@ -1955,7 +1958,8 @@ async function carregarHistCfg(){
 /* ======================= CADASTROS (ADM) ======================= */
 let FZ_ADM=[],PE_ADM=[];
 async function carregarFazendasAdm(){
-  if(!(USER&&USER.admin))return;
+  if(!(USER&&USER.editor))return;
+  $("#fzAtivaBox").hidden=!USER.admin;$("#fzNotaTec").hidden=USER.admin;
   try{FZ_ADM=await rpc("adm_listar_fazendas",{p_token:SESSAO.token});}catch(e){if(e.cod==="sessao")return sessaoCaiu();$("#fzLista").innerHTML=`<div class="empty">${esc(e.message)}</div>`;return;}
   $("#fzLista").innerHTML=table([{t:"Fazenda",f:f=>`<b>${esc(f.nome)}</b><br><span class="small">${esc(f.id)}</span>`},{t:"Situação",f:f=>f.ativa?'<span class="pill p-ok">Ativa</span>':'<span class="pill p-none">Desativada</span>'},
     {t:"Planilhas",n:1,f:f=>f0(f.n_abas)},{t:"Último envio",f:f=>f.ultimo_envio?new Date(f.ultimo_envio).toLocaleDateString("pt-BR"):"–"},{t:"Técnicos",f:f=>esc((f.pessoas||[]).join(", ")||"–")},
@@ -1974,7 +1978,9 @@ $("#fzForm").addEventListener("submit",async e=>{e.preventDefault();$("#fzMsg").
   catch(err){if(err.cod==="sessao")return sessaoCaiu();$("#fzMsg").textContent=err.message;}});
 let RET_ADM={};
 async function carregarPessoas(){
-  if(!(USER&&USER.admin))return;
+  if(!(USER&&USER.editor))return;
+  // técnico: só cadastra capatazes, nas fazendas dele
+  $("#pePapel").querySelectorAll("option").forEach(o=>{o.hidden=!USER.admin&&o.value!=="capataz";o.disabled=!USER.admin&&o.value!=="capataz";});
   try{[PE_ADM,FZ_ADM,RET_ADM]=await Promise.all([rpc("adm_listar_pessoas",{p_token:SESSAO.token}),rpc("adm_listar_fazendas",{p_token:SESSAO.token}),rpc("adm_retiros",{p_token:SESSAO.token}).catch(()=>({}))]);}
   catch(e){if(e.cod==="sessao")return sessaoCaiu();$("#peLista").innerHTML=`<div class="empty">${esc(e.message)}</div>`;return;}
   for(const f of FZ_ADM)capatazesDe(f.id,PE_ADM.filter(p=>p.papel==="capataz"&&p.ativa&&p.fazendas.includes(f.id)).map(p=>({nome:p.nome,retiros:(p.retiros||{})[f.id]||[]})));   // aba Retiros já atualizada

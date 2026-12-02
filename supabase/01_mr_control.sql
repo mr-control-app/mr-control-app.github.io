@@ -541,61 +541,81 @@ begin
 end $$;
 
 -- ---------- cadastros (só administrador) ----------
+-- fazendas que a sessão administra: null = administrador (todas); técnico = só as ligadas a ele
+create or replace function public._fazendas_gerenciadas(s public.sessoes)
+returns text[] language sql stable security definer set search_path = public as $$
+  select case when public._papel(s) = 'adm' then null
+              else coalesce((select array_agg(fazenda_id) from public.pessoa_fazendas where pessoa_id = s.pessoa_id), '{}') end;
+$$;
 create or replace function public.adm_listar_fazendas(p_token text)
 returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.sessoes; minhas text[];
 begin
-  perform public._exige(p_token, array['adm']);
+  s := public._exige(p_token, array['adm', 'tecnico']);
+  minhas := public._fazendas_gerenciadas(s);
   return (select coalesce(jsonb_agg(jsonb_build_object(
             'id', f.id, 'nome', f.nome, 'ativa', f.ativa, 'criada_em', f.criada_em,
             'n_abas', (select count(*) from public.abas a where a.fazenda_id = f.id),
             'ultimo_envio', (select max(enviado_em) from public.abas a where a.fazenda_id = f.id),
             'pessoas', (select coalesce(jsonb_agg(p.nome order by p.nome), '[]') from public.pessoa_fazendas pf join public.pessoas p on p.id = pf.pessoa_id
-                        where pf.fazenda_id = f.id and p.ativa)) order by f.nome), '[]')
-          from public.fazendas f);
+                        where pf.fazenda_id = f.id and p.ativa and p.papel = 'tecnico')) order by f.nome), '[]')
+          from public.fazendas f where minhas is null or f.id = any(minhas));
 end $$;
 
+-- Administrador: qualquer fazenda. Técnico: cria (fica ligado a ela) e edita as dele; ativar/desativar só o administrador.
 create or replace function public.adm_salvar_fazenda(p_token text, p_id text, p_nome text, p_senha text, p_ativa boolean default true)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
-declare s public.sessoes; existe boolean; autor text;
+declare s public.sessoes; existe boolean; v_autor text; adm boolean; minhas text[];
 begin
-  s := public._exige(p_token, array['adm']);
-  autor := public._autor(s);
+  s := public._exige(p_token, array['adm', 'tecnico']);
+  v_autor := public._autor(s);adm := public._papel(s) = 'adm';minhas := public._fazendas_gerenciadas(s);
   p_id := lower(trim(coalesce(p_id, '')));
   if p_id !~ '^[a-z0-9][a-z0-9-]{1,39}$' then raise exception 'codigo_invalido' using errcode = 'P0001'; end if;
   if coalesce(trim(p_nome), '') = '' then raise exception 'nome_obrigatorio' using errcode = 'P0001'; end if;
+  select true into existe from public.fazendas where id = p_id;
+  if not adm then
+    if existe and not (p_id = any(minhas)) then raise exception 'codigo_em_uso' using errcode = 'P0001'; end if;
+    p_ativa := coalesce((select ativa from public.fazendas where id = p_id), true);      -- técnico não ativa/desativa
+    if existe is null and (select count(*) from public.registro where autor = v_autor and acao = 'cadastrou a fazenda'
+                           and quando > now() - interval '1 day') >= 10 then raise exception 'limite_envios' using errcode = 'P0001'; end if;
+  end if;
   if coalesce(p_senha, '') <> '' then
     if length(p_senha) < 6 then raise exception 'senha_curta' using errcode = 'P0001'; end if;
     if exists (select 1 from public.fazendas f where f.id <> p_id and f.senha_hash = crypt(p_senha, f.senha_hash)) then
       raise exception 'senha_repetida' using errcode = 'P0001'; end if;
   end if;
-  select true into existe from public.fazendas where id = p_id;
   if existe is null then
     if coalesce(p_senha, '') = '' then raise exception 'senha_equipe_obrigatoria' using errcode = 'P0001'; end if;
     insert into public.fazendas(id, nome, senha_hash, ativa) values (p_id, trim(p_nome), crypt(p_senha, gen_salt('bf')), coalesce(p_ativa, true));
-    perform public._registrar(p_id, autor, 'cadastrou a fazenda', trim(p_nome));
+    if not adm then insert into public.pessoa_fazendas(pessoa_id, fazenda_id) values (s.pessoa_id, p_id) on conflict do nothing; end if;
+    perform public._registrar(p_id, v_autor, 'cadastrou a fazenda', trim(p_nome));
   else
     update public.fazendas set nome = trim(p_nome), ativa = coalesce(p_ativa, true) where id = p_id;
     if coalesce(p_senha, '') <> '' then
       update public.fazendas set senha_hash = crypt(p_senha, gen_salt('bf')) where id = p_id;
-      delete from public.sessoes where fazenda_id = p_id;        -- troca de senha derruba a equipe logada
+      delete from public.sessoes where fazenda_id = p_id;        -- troca de senha derruba os observadores logados
     end if;
     if not coalesce(p_ativa, true) then delete from public.sessoes where fazenda_id = p_id; end if;
-    perform public._registrar(p_id, autor, 'alterou a fazenda', trim(p_nome) || case when coalesce(p_senha, '') <> '' then ' (nova senha)' else '' end
+    perform public._registrar(p_id, v_autor, 'alterou a fazenda', trim(p_nome) || case when coalesce(p_senha, '') <> '' then ' (nova senha)' else '' end
                                                                  || case when coalesce(p_ativa, true) then '' else ' (desativada)' end);
   end if;
   return jsonb_build_object('id', p_id, 'criada', existe is null);
 end $$;
 
+-- Administrador: todas as pessoas. Técnico: só os capatazes das fazendas dele (e só essas ligações).
 create or replace function public.adm_listar_pessoas(p_token text)
 returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.sessoes; minhas text[];
 begin
-  perform public._exige(p_token, array['adm']);
+  s := public._exige(p_token, array['adm', 'tecnico']);
+  minhas := public._fazendas_gerenciadas(s);
   return (select coalesce(jsonb_agg(jsonb_build_object(
             'id', p.id, 'nome', p.nome, 'usuario', p.usuario, 'papel', p.papel, 'ativa', p.ativa,
-            'fazendas', (select coalesce(jsonb_agg(pf.fazenda_id order by pf.fazenda_id), '[]') from public.pessoa_fazendas pf where pf.pessoa_id = p.id),
-            'retiros', (select coalesce(jsonb_object_agg(pf.fazenda_id, to_jsonb(pf.retiros)), '{}') from public.pessoa_fazendas pf where pf.pessoa_id = p.id))
+            'fazendas', (select coalesce(jsonb_agg(pf.fazenda_id order by pf.fazenda_id), '[]') from public.pessoa_fazendas pf where pf.pessoa_id = p.id and (minhas is null or pf.fazenda_id = any(minhas))),
+            'retiros', (select coalesce(jsonb_object_agg(pf.fazenda_id, to_jsonb(pf.retiros)), '{}') from public.pessoa_fazendas pf where pf.pessoa_id = p.id and (minhas is null or pf.fazenda_id = any(minhas))))
             order by p.ativa desc, p.nome), '[]')
-          from public.pessoas p);
+          from public.pessoas p
+          where minhas is null or (p.papel = 'capataz' and exists (select 1 from public.pessoa_fazendas pf where pf.pessoa_id = p.id and pf.fazenda_id = any(minhas))));
 end $$;
 
 drop function if exists public.adm_salvar_pessoa(text, int, text, text, text, text, boolean, text[]);
@@ -604,15 +624,29 @@ drop function if exists public.adm_salvar_pessoa(text, int, text, text, text, te
 create or replace function public.adm_salvar_pessoa(p_token text, p_id int, p_nome text, p_usuario text, p_senha text,
                                                     p_papel text, p_ativa boolean, p_fazendas text[], p_retiros jsonb default null)
 returns int language plpgsql security definer set search_path = public, extensions as $$
-declare s public.sessoes; v_id int := p_id; autor text;
+declare s public.sessoes; v_id int := p_id; autor text; adm boolean; minhas text[]; alvo public.pessoas;
 begin
-  s := public._exige(p_token, array['adm']);
-  autor := public._autor(s);
+  s := public._exige(p_token, array['adm', 'tecnico']);
+  autor := public._autor(s);adm := public._papel(s) = 'adm';minhas := public._fazendas_gerenciadas(s);
   p_usuario := lower(trim(coalesce(p_usuario, '')));
   if coalesce(trim(p_nome), '') = '' then raise exception 'nome_obrigatorio' using errcode = 'P0001'; end if;
   if p_usuario !~ '^[a-z0-9]+(\.[a-z0-9]+)+$' then raise exception 'usuario_invalido_formato' using errcode = 'P0001'; end if;
   if p_papel not in ('adm', 'tecnico', 'capataz') then raise exception 'papel_invalido' using errcode = 'P0001'; end if;
   if p_retiros is not null and (jsonb_typeof(p_retiros) <> 'object' or length(p_retiros::text) > 20000) then raise exception 'retiros_invalidos' using errcode = 'P0001'; end if;
+  if v_id is not null then select * into alvo from public.pessoas where id = v_id;
+    if alvo.id is null then raise exception 'pessoa_inexistente' using errcode = 'P0001'; end if; end if;
+  -- técnico: só capatazes, só nas fazendas dele
+  if not adm then
+    if p_papel <> 'capataz' then raise exception 'sem_permissao' using errcode = '42501'; end if;
+    if alvo.id is not null and (alvo.papel <> 'capataz' or not exists (select 1 from public.pessoa_fazendas where pessoa_id = v_id and fazenda_id = any(minhas))) then
+      raise exception 'sem_permissao' using errcode = '42501'; end if;
+    p_fazendas := array(select unnest(coalesce(p_fazendas, '{}')) intersect select unnest(minhas));
+    if cardinality(p_fazendas) = 0 then raise exception 'fazenda_obrigatoria' using errcode = 'P0001'; end if;
+    -- desativar um capataz que também trabalha em fazenda de outro técnico: só o administrador
+    if alvo.id is not null and not coalesce(p_ativa, true) and alvo.ativa
+       and exists (select 1 from public.pessoa_fazendas where pessoa_id = v_id and not (fazenda_id = any(minhas))) then
+      raise exception 'capataz_compartilhado' using errcode = 'P0001'; end if;
+  end if;
   if exists (select 1 from public.pessoas where usuario = p_usuario and id is distinct from v_id) then
     raise exception 'usuario_repetido' using errcode = 'P0001'; end if;
   if coalesce(p_senha, '') <> '' and length(p_senha) < 6 + 2 * (p_papel <> 'capataz')::int then raise exception 'senha_curta_pessoa' using errcode = 'P0001'; end if;
@@ -627,14 +661,14 @@ begin
     values (trim(p_nome), p_usuario, crypt(p_senha, gen_salt('bf')), p_papel, coalesce(p_ativa, true)) returning id into v_id;
     perform public._registrar(null, autor, 'cadastrou a pessoa', trim(p_nome) || ' (' || p_papel || ')');
   else
-    if not exists (select 1 from public.pessoas where id = v_id) then raise exception 'pessoa_inexistente' using errcode = 'P0001'; end if;
     update public.pessoas set nome = trim(p_nome), usuario = p_usuario, papel = p_papel, ativa = coalesce(p_ativa, true) where id = v_id;
     if coalesce(p_senha, '') <> '' then update public.pessoas set senha_hash = crypt(p_senha, gen_salt('bf')) where id = v_id; end if;
     if (coalesce(p_senha, '') <> '' or not coalesce(p_ativa, true)) and v_id is distinct from s.pessoa_id then
       delete from public.sessoes where pessoa_id = v_id; end if;    -- vale na hora
     perform public._registrar(null, autor, 'alterou a pessoa', trim(p_nome) || ' (' || p_papel || case when coalesce(p_ativa, true) then '' else ', desativada' end || ')');
   end if;
-  delete from public.pessoa_fazendas where pessoa_id = v_id;
+  -- ligações com fazendas: o técnico só troca as das fazendas dele; as demais ficam como estão
+  delete from public.pessoa_fazendas where pessoa_id = v_id and (minhas is null or fazenda_id = any(minhas));
   if p_papel in ('tecnico', 'capataz') and p_fazendas is not null then
     insert into public.pessoa_fazendas(pessoa_id, fazenda_id, retiros)
     select v_id, f.id,
@@ -649,15 +683,17 @@ end $$;
 -- retiros conhecidos de cada fazenda (planilhas, lançamentos e cadastro da aba Retiros) — para liberar capatazes
 create or replace function public.adm_retiros(p_token text)
 returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.sessoes; minhas text[];
 begin
-  perform public._exige(p_token, array['adm']);
+  s := public._exige(p_token, array['adm', 'tecnico']);
+  minhas := public._fazendas_gerenciadas(s);
   return (select coalesce(jsonb_object_agg(fazenda_id, rets), '{}') from (
     select fazenda_id, jsonb_agg(distinct retiro order by retiro) rets from (
       select fazenda_id, retiro from public.abas
       union select fazenda_id, retiro from public.lancamentos
       union select c.fazenda_id, upper(trim(r ->> 'nome')) from public.config c, jsonb_array_elements(case when jsonb_typeof(c.dados -> 'retiros') = 'array' then c.dados -> 'retiros' else '[]' end) r
             where coalesce(trim(r ->> 'nome'), '') <> ''
-    ) x group by fazenda_id) y);
+    ) x where minhas is null or fazenda_id = any(minhas) group by fazenda_id) y);
 end $$;
 
 -- ---------- manter o projeto ativo (o Supabase gratuito pausa após 7 dias sem uso) ----------

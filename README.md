@@ -27,7 +27,7 @@ Nenhum dado de fazenda e nenhuma senha ficam neste repositório.
 | Papel | Como entra | Pode |
 |---|---|---|
 | **Administrador** | usuário (nome.sobrenome) + senha | todas as fazendas; cadastra fazendas e pessoas; apaga planilhas; edita e restaura ajustes |
-| **Técnico** | usuário + senha | só as fazendas marcadas para ele; envia e apaga planilhas e lançamentos; edita ajustes, fórmulas e retiros |
+| **Técnico** | usuário + senha | só as fazendas ligadas a ele; envia e apaga planilhas e lançamentos; edita ajustes, fórmulas e retiros; **cadastra fazendas** (ficam ligadas a ele) e edita as dele, sem desativar; **cadastra capatazes** das fazendas dele e libera os retiros |
 | **Capataz** | usuário + senha própria (6+ caracteres) | vê todos os resultados das fazendas marcadas; **lança só nos retiros liberados** pelo administrador; não envia planilhas nem altera ajustes |
 | **Observador** | só a senha da fazenda | vê tudo da própria fazenda; não lança, não envia planilhas, não altera nada |
 
@@ -75,7 +75,7 @@ Cada envio, substituição e exclusão de planilha fica registrado com nome e ho
 Supabase → **SQL Editor → New query** → cole o arquivo `supabase/01_mr_control.sql` inteiro → **Run**.
 Pode rodar quantas vezes quiser: ele cria o que falta e atualiza as funções, **sem apagar dados**.
 Se aparecer o aviso "destructive operation", é só a troca de funções antigas por novas: confirme.
-Última mudança: aba Fábrica (tabelas de saídas e produção).
+Última mudança: técnicos cadastram fazendas e capatazes.
 
 ### 4. Manter ativo
 O Supabase gratuito pausa o projeto depois de 7 dias sem uso. O robô `Manter ativo` (aba **Actions**) chama o banco

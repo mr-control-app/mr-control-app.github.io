@@ -150,6 +150,7 @@ svg .axis{stroke:var(--line)}
 .sp-d:hover,.sp-d:focus-visible{transform:scale(1.5);opacity:1;outline:none;z-index:2}
 .sp-ax{position:relative;height:16px;color:var(--muted);font-size:11px}.sp-ax span{position:absolute;white-space:nowrap}
 .g-leg{margin-top:10px}
+#ultAtual{color:var(--brand-ink);opacity:.8;font-size:12.5px}
 .fb-item{display:grid;grid-template-columns:1fr 110px auto 40px;gap:8px;align-items:center;margin-bottom:8px}
 .fb-item select,.fb-item input{font-size:16px;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0}
 .fb-un{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}.fb-un button{border:0;background:var(--surface);color:var(--ink);padding:9px 10px;font:500 14px var(--body);cursor:pointer}
@@ -259,7 +260,7 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
   <div class="wrap">
     <div class="brand">
       <img src="icone-192.png" alt="" width="48" height="48">
-      <div style="display:flex;flex-direction:column;gap:2px"><h1>Mr. Control</h1><div class="row" style="gap:8px"><select id="farmSel" aria-label="Fazenda" hidden></select><small id="srcLabel">Exemplo fictício</small></div></div>
+      <div style="display:flex;flex-direction:column;gap:2px"><h1>Mr. Control</h1><div class="row" style="gap:8px"><select id="farmSel" aria-label="Fazenda" hidden></select><small id="srcLabel">Exemplo fictício</small></div><small id="ultAtual" hidden></small></div>
     </div>
     <div class="source">
       <input type="file" id="files" accept=".xlsx,.xlsm,.xls" multiple hidden>
@@ -1052,7 +1053,7 @@ function render(){
   const rows=filtered();const a=agg(rows);const P=pastosAgg(rows);
   const cnt=s=>P.filter(p=>p.status===s).length;const aval=P.filter(p=>p.status&&p.status!=="Sem Meta").length;
   const alertas=rows.filter(r=>r.alertas.length).length;
-  document.getElementById("srcLabel").textContent="Consumo de suplemento a pasto · "+SRC;
+  document.getElementById("srcLabel").textContent="Consumo de suplemento a pasto · "+SRC;ultimaAtualizacao();
   // Visão geral
   const varM=a.cons!=null&&a.meta?a.cons/a.meta-1:null;
   document.getElementById("kpis").innerHTML=
@@ -1339,11 +1340,19 @@ async function abrirFazenda(fid){
   catch(e){if(e.cod==="sessao")return sessaoCaiu();
     msg(cache?`Sem conexão: mostrando a cópia salva neste aparelho (${new Date(cache.gerado_em).toLocaleString("pt-BR")}).`:esc(e.message),true);}
 }
+// "Última atualização" no cabeçalho: a alteração mais recente da fazenda (planilha, lançamento do app ou fábrica)
+function ultimaAtualizacao(){
+  const el=$("#ultAtual");if(!el)return;
+  const ts=[...ABAS.map(a=>a.enviado_em),...LANC.filter(x=>!x.pendente).map(x=>x.criado_em),...FAB.saidas.map(x=>x.criado_em),...FAB.producao.map(x=>x.criado_em)]
+    .map(t=>t?new Date(t).getTime():NaN).filter(t=>isFinite(t));
+  if(!ONLINE||!ts.length){el.hidden=true;return;}
+  const d=new Date(Math.max(...ts));el.hidden=false;
+  el.textContent=`Última atualização: ${d.toLocaleDateString("pt-BR")} às ${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`;
+}
 function mostrarSituacao(){
   if(ONLINE){
     if(!ABAS.length)msg(`Nenhuma planilha salva para esta fazenda ainda. Envie na aba <b>Planilhas</b> ou lance os tratos um a um na aba <b>Lançamentos</b>.`);
-    else{const u=ABAS.reduce((m,a)=>a.enviado_em>m.enviado_em?a:m,ABAS[0]);
-      msg(`<b>${ABAS.length} planilhas salvas</b> (${f0(ALL.length)} lançamentos). Último envio: ${esc(u.retiro)} ${String(u.mes).padStart(2,"0")}/${u.ano}, por ${esc(u.enviado_por)} em ${new Date(u.enviado_em).toLocaleDateString("pt-BR")}.`);}
+    else msg("");
   }else if(SRC==="Exemplo fictício")msg(`Mostrando dados fictícios. Na aba <b>Planilhas</b>, clique em <b>Lançar planilhas</b> e selecione as "Folha Suplementação". Elas ficam salvas neste aparelho.`);
   else msg(`<b>${ABAS.length} planilhas salvas neste aparelho</b> (${f0(ALL.length)} lançamentos). Para compartilhar com a equipe, o administrador precisa configurar o banco (veja o LEIA-ME).`);
 }

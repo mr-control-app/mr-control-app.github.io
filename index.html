@@ -108,8 +108,7 @@ section.view.on{display:grid}
 .kpi .v{font:600 30px/1.1 var(--display);font-variant-numeric:tabular-nums}
 .kpi .s{font-size:13px;color:var(--muted)}
 .kpi{border-left:4px solid var(--line)}
-.kpi.sk{border-left-color:var(--accent)}.sk-l{display:grid;grid-template-columns:10px 1fr auto 40px;gap:8px;align-items:center;font-size:14px;padding:2px 0}
-.sk-l i{width:10px;height:10px;border-radius:50%}.sk-l b{font:600 18px var(--display);font-variant-numeric:tabular-nums}.sk-l small{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.kpi.sk{border-left-color:var(--accent)}.sk-c{display:flex;flex-wrap:wrap;gap:2px 10px}.sk-c span{white-space:nowrap}.sk-c i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:1px}.sk-c b{color:var(--ink);font-variant-numeric:tabular-nums}
 .kpi.ok{border-left-color:var(--ok)}.kpi.high{border-left-color:var(--high)}.kpi.low{border-left-color:var(--low)}.kpi.acc{border-left-color:var(--accent)}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .p-ok{background:var(--ok-soft);color:var(--ok)}.p-high{background:var(--high-soft);color:var(--high)}.p-low{background:var(--low-soft);color:var(--low)}.p-none{background:var(--none-soft);color:var(--none)}
@@ -316,12 +315,14 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
   <!-- VISÃO GERAL -->
   <section class="view" id="v-visao">
     <div class="grid g4" id="kpis"></div>
-    <div class="card"><h2>Consumo por suplemento</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="gSupl"></div></div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card"><h2>Consumo por retiro</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="bullets"></div></div>
+      <div class="card"><h2>Consumo por suplemento</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="gSupl"></div></div>
+    </div>
   </section>
 
   <!-- RELATÓRIO -->
   <section class="view" id="v-relatorio">
-    <div class="card"><h2>Consumo por retiro</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="bullets"></div></div>
     <div class="grid g2" style="align-items:start">
       <div class="card"><h2>Animais suplementados por retiro</h2><p class="note">Média de cabeças no período filtrado.</p><div id="gRelAn"></div></div>
       <div class="card"><h2>Situação dos pastos, por retiro</h2><p class="note">Proporção dos pastos avaliados em cada situação. O número à direita é o total de pastos avaliados.</p><div id="gRelSt"></div></div>
@@ -918,8 +919,8 @@ const dt=d=>d?`${String(d.getUTCDate()).padStart(2,"0")}/${String(d.getUTCMonth(
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const pill=s=>`<span class="pill p-${stCls(s)}">${esc(s==="Dentro"?"Dentro da meta":s==="Acima"?"Acima do limite":s==="Abaixo"?"Abaixo do limite":(s||"–"))}</span>`;
 // três situações dos pastos num quadradinho só (Visão geral)
-function situacaoKpi(d,ac,ab,aval){const l=(n,t,c)=>`<div class="sk-l" title="${n} de ${aval} pastos avaliados"><i style="background:var(--${c})"></i><span>${t}</span><b>${aval?pc(n/aval):"–"}</b><small>${n}</small></div>`;
-  return `<div class="card kpi sk"><h3>Situação dos pastos</h3>${l(d,"Dentro da meta","ok")}${l(ac,"Acima do limite","high")}${l(ab,"Abaixo do limite","low")}<div class="s">${aval} pastos avaliados</div></div>`;}
+function situacaoKpi(d,ac,ab,aval){const c=(n,t,k)=>`<span title="${n} de ${aval} pastos avaliados (${aval?pc(n/aval):"–"})"><i style="background:var(--${k})"></i><b>${n}</b> ${t}</span>`;
+  return `<div class="card kpi sk"><h3>Pastos dentro da meta</h3><div class="v">${aval?pc(d/aval):"–"} <small class='small'>de ${aval} pastos</small></div><div class="s sk-c">${c(d,"dentro","ok")}${c(ac,"acima","high")}${c(ab,"abaixo","low")}</div></div>`;}
 function kpi(t,v,s,cls=""){return `<div class="card kpi ${cls}"><h3>${esc(t)}</h3><div class="v">${v}</div><div class="s">${s||""}</div></div>`;}
 function table(cols,rows,opts={}){
   if(!rows.length)return `<div class="empty">Nada para mostrar com estes filtros.</div>`;
@@ -1073,7 +1074,7 @@ function render(){
     kpi("Consumo real",f3(a.cons)+" <small class='small'>kg/cab/dia</small>",`Meta ${f3(a.meta)} · faixa ${f3(a.lmin)} a ${f3(a.lmax)}`,stCls(a.status)==="none"?"acc":stCls(a.status))+
     kpi("Variação contra a meta",varM==null?"–":(varM>0?"+":"")+pc(varM,1),a.status?pill(a.status):"",stCls(a.status)==="none"?"acc":stCls(a.status))+
     situacaoKpi(cnt("Dentro"),cnt("Acima"),cnt("Abaixo"),aval)+
-    kpi("Animais (mapa de gado)",animaisMapa(filtered({ignoreProd:true}),F.prod)==null?"–":f0(animaisMapa(filtered({ignoreProd:true}),F.prod)),`${F.prod?"suplemento "+esc(F.prod)+" · ":""}último mês de cada retiro · Lotação ${f2(txLotacao(rows))} UA/ha`,"acc");
+    kpi("Animais (mapa de gado)",animaisMapa(filtered({ignoreProd:true}),F.prod)==null?"–":f0(animaisMapa(filtered({ignoreProd:true}),F.prod)),`<span title="Soma do último mês de cada retiro">${F.prod?"no "+esc(F.prod)+" · ":""}Lotação ${f2(txLotacao(rows))} UA/ha</span>`,"acc");
   const SEMT="Sem tipo de sal";   // tratos sem tipo de sal na planilha ficam por último
   const porSupl=[...groupBy(rows,r=>r.prod?r.prod.chave:(r.tipo||SEMT))].map(([k,g])=>Object.assign({nome:k},agg(g))).filter(x=>x.cons!=null).sort((x,y)=>(x.nome===SEMT)-(y.nome===SEMT)||natural(x.nome,y.nome));
   document.getElementById("gSupl").innerHTML=porSupl.length?bullets(porSupl):vazio();

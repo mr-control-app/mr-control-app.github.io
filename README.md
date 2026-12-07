@@ -84,13 +84,14 @@ a cada 3 dias sozinho. Para testar: **Actions → Manter ativo → Run workflow*
 ---
 
 ## Visão geral
-- Indicadores: consumo real, variação contra a meta, **situação dos pastos** (dentro / acima / abaixo da meta num
-  quadro só) e **animais do mapa de gado**.
+- Indicadores (4 quadros do mesmo tamanho): consumo real, variação contra a meta, **pastos dentro da meta** (% em
+  destaque e, numa linha, quantos pastos estão dentro / acima / abaixo) e **animais do mapa de gado** (com a lotação).
 - **Animais (mapa de gado)** = o número de animais do **cabeçalho da planilha** (linha 5: total e por suplemento,
   colunas F a L). Por retiro, vale o último mês do período; com um produto filtrado, a coluna desse suplemento nesse
   mês (retiro que trocou de suplemento conta 0 no antigo). Esse número será base de várias análises futuras.
-- Gráfico de **consumo por suplemento** (consumo × meta × faixa de tolerância).
-- Consumo por retiro e Resumo por retiro ficam na aba **Relatório**.
+- Dois gráficos lado a lado: **consumo por retiro** e **consumo por suplemento** (consumo × meta × faixa de tolerância),
+  para consulta rápida mesmo com filtros aplicados.
+- A tabela Resumo por retiro fica na aba **Relatório**.
 
 ## Navegação
 As abas ficam em 4 grupos (linha de cima); embaixo aparecem só as abas do grupo escolhido. Ao voltar a um grupo,

@@ -116,14 +116,16 @@ em **Detalhamento**. Passe o mouse (ou toque) nas barras e pontos para ver os va
 tocar abre os tratos do pasto; em Auditoria, tocar num tipo de alerta filtra a tabela.
 
 ## Aba Fórmulas e batidas
-- **Insumos e preços**: nome, peso da embalagem e preço pago nela; o app calcula o R$/kg e guarda a data do preço.
-- **Fórmulas**: cada fórmula é uma batida (kg de cada insumo). Mostra % de cada insumo, custo da batida, custo por kg
-  e custo do saco. Ligue a fórmula a um produto (tipo de sal) dos Ajustes: o custo dela passa a ser o preço desse
-  produto (aparece travado em Ajustes) e entra no custo da aba Logística.
-- **Planejamento de batidas**: a previsão de sacos do próximo mês vira kg e número de batidas de cada fórmula, e a
-  lista de **compra de insumos** (kg, embalagens e custo estimado).
-- Técnico e administrador editam e clicam em **Salvar fórmulas e preços**; a equipe só consulta. Fica guardado com os
-  Ajustes da fazenda (mesmo histórico de versões). Não precisa rodar nada novo no Supabase.
+- **Insumos e preços**: nome e **preço por kg (R$/kg)**; o app guarda a data do preço.
+- **Fórmulas**: a **% de inclusão** de cada insumo (a soma precisa dar 100%; o app não salva se não der). Mostra o
+  quanto cada insumo pesa no custo, o **custo por kg** (Σ % × R$/kg) e o custo do saco. Ligue a fórmula a um produto
+  (tipo de sal) dos Ajustes: o custo dela passa a ser o preço desse produto (travado em Ajustes) e entra na Logística.
+- Os **kg de cada insumo** saem na aba **Fábrica**: % de inclusão × tamanho do misturador.
+- **Planejamento de batidas**: a previsão do próximo mês em kg a produzir (e nº de batidas no último misturador
+  usado na Fábrica) e a lista de **compra de insumos** (kg × % de inclusão, com custo estimado).
+- Cadastros antigos são convertidos ao abrir: preço da embalagem ÷ kg da embalagem = R$/kg; kg de cada insumo na
+  batida ÷ total = % de inclusão.
+- Técnico e administrador editam e clicam em **Salvar fórmulas e preços**; os demais só consultam.
 
 ## Aba Fábrica
 - **Calculadora da batida** (todos usam): toque na fórmula (da aba Fórmulas e batidas), digite o tamanho do

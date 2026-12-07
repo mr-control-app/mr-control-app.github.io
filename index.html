@@ -472,12 +472,12 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
       <div class="card"><h2>Planejamento de batidas</h2><p class="note" id="fmPlanNote"></p><div id="gFmPlan"></div></div>
     </div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2>Insumos e preços</h2><button class="btn fm-ed" id="fmAddIns">Adicionar insumo</button></div>
-      <p class="note">Produtos usados nas batidas. Informe o peso da embalagem e o preço pago nela: o app calcula o R$/kg.</p>
+      <p class="note">Produtos usados nas batidas, com o preço por kg.</p>
       <div class="scroll"><table class="cfg" id="fmIns"></table></div></div>
     <div class="row" style="justify-content:space-between;margin-top:18px"><h2 style="margin:0">Fórmulas</h2><button class="btn fm-ed" id="fmAddForm">Nova fórmula</button></div>
-    <p class="note">Cada fórmula é uma batida: quantos kg de cada insumo entram nela. Ligue a fórmula ao produto (tipo de sal) dos Ajustes para que o custo dela seja usado na aba Logística.</p>
+    <p class="note">Cada fórmula diz a % de inclusão de cada insumo (a soma precisa dar 100%). Os kg saem na aba Fábrica, pelo tamanho do misturador. Ligue a fórmula ao produto (tipo de sal) dos Ajustes para que o custo dela seja usado na aba Logística.</p>
     <div class="grid g2" id="fmLista" style="align-items:start"></div>
-    <div class="card"><h2>Compra de insumos para o próximo mês</h2><p class="note">Batidas do planejamento × kg de cada insumo na fórmula.</p><div class="scroll" id="fmCompra"></div></div>
+    <div class="card"><h2>Compra de insumos para o próximo mês</h2><p class="note">kg a produzir no próximo mês × % de inclusão de cada insumo na fórmula.</p><div class="scroll" id="fmCompra"></div></div>
     <div class="fm-barra fm-ed" id="fmBarra" hidden><span id="fmSujo">Alterações não salvas</span><button class="btn" id="fmDesfazer">Desfazer</button><button class="btn primary" id="fmSalvar">Salvar fórmulas e preços</button></div>
   </section>
 
@@ -485,7 +485,7 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
     <div class="notice" id="fbAviso" hidden></div>
     <div class="grid g2" style="align-items:start">
       <div class="card" id="fbCalc"><h2>Calculadora da batida</h2>
-        <p class="note">Escolha a fórmula e o tamanho do misturador: aparecem os kg de cada insumo.</p>
+        <p class="note">Escolha a fórmula e o tamanho do misturador: kg de cada insumo = % de inclusão × misturador.</p>
         <div class="lc-passo" style="border-top:0;padding-top:0"><div class="small">Fórmula</div><div class="chips" id="fbForm"></div></div>
         <div class="fm-top">
           <div class="field"><label for="fbMist">Tamanho do misturador (kg)</label><input class="lc-in lc-num" id="fbMist" type="number" inputmode="decimal" min="1" step="1" style="font-size:24px"><div class="chips" id="fbMistChips" style="margin-top:6px"></div></div>
@@ -622,8 +622,8 @@ const DEFAULT_CFG={
     {chave:"0.5",pv:0.5,saco:30,preco:null}
   ],
   tolerancia:25, diasMax:30, fatorAlto:3, mudanca:30, mesesSeca:[5,6,7,8,9], pesoUA:450,
-  insumos:[],   // [{id, nome, emb (kg da embalagem), preco (R$ da embalagem), em (data do preço)}]
-  formulas:[],  // [{id, nome, produto (chave dos Ajustes ou ""), itens:[{ins, kg}], obs}]
+  insumos:[],   // [{id, nome, pkg (R$/kg), em (data do preço)}] — cadastros antigos: emb/preco, convertidos ao abrir
+  formulas:[],  // [{id, nome, produto (chave dos Ajustes ou ""), itens:[{ins, pct (% de inclusão)}], obs}] — antigas em kg viram %
   retiros:null  // [{nome, area (ha), pastos:[{nome, area}], fonte}] — pastos = só áreas dos pastos já lançados; null = ainda não cadastrado
 };
 let CFG=loadCfg();
@@ -710,10 +710,15 @@ const DAY=864e5;
 const ymd=d=>d.toISOString().slice(0,10);
 const endOfMonth=d=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0));
 // ---------- fórmulas: custo por kg ----------
-const insKg=i=>i&&i.emb>0&&i.preco>0?i.preco/i.emb:null;                       // R$/kg do insumo
-function calcFormula(f,ins=CFG.insumos){const m=new Map((ins||[]).map(i=>[i.id,i]));let kg=0,custo=0,falta=0;
-  for(const it of f.itens||[]){const q=+it.kg||0;kg+=q;const pk=insKg(m.get(it.ins));if(pk==null){if(q)falta++;}else custo+=q*pk;}
-  return {kg,custo,falta,ckg:kg>0&&!falta?custo/kg:null};}
+// R$/kg do insumo (cadastros antigos tinham embalagem: preço da embalagem ÷ kg da embalagem)
+const insKg=i=>!i?null:(i.pkg>0?+i.pkg:(i.emb>0&&i.preco>0?i.preco/i.emb:null));
+// itens da fórmula em % de inclusão (fórmulas antigas, em kg, viram % do total da batida)
+function itensPct(f){const it=f.itens||[];if(it.some(x=>x.pct!=null))return it.map(x=>({ins:x.ins,pct:x.pct==null||x.pct===""?null:+x.pct}));
+  const t=it.reduce((s,x)=>s+(+x.kg||0),0);return it.map(x=>({ins:x.ins,pct:t>0&&+x.kg>0?Math.round((+x.kg)/t*1e6)/1e4:null}));}
+// soma das inclusões, custo por kg = Σ(% × R$/kg); fecha100 = soma dá 100%
+function calcFormula(f,ins=CFG.insumos){const m=new Map((ins||[]).map(i=>[i.id,i]));let pct=0,custo=0,falta=0;
+  for(const it of itensPct(f)){const q=+it.pct||0;pct+=q;const pk=insKg(m.get(it.ins));if(pk==null){if(q)falta++;}else custo+=q/100*pk;}
+  return {pct,falta,fecha100:Math.abs(pct-100)<0.05,ckg:pct>0&&!falta?custo*100/pct:null};}
 function formulaDoProduto(p,c=CFG){return p&&(c.formulas||[]).find(f=>f.produto&&f.produto===p.chave)||null;}
 function precoDe(p){if(!p)return null;const f=formulaDoProduto(p);const ck=f?calcFormula(f).ckg:null;return ck!=null?ck:(p.preco!=null?p.preco:null);}
 function produtoDe(tipo){if(!tipo)return null;for(const p of CFG.produtos){if(p.chave&&tipo.includes(String(p.chave).toUpperCase()))return p;}return null;}
@@ -1617,7 +1622,9 @@ async function apagarLanc(idTxt){
 // Rascunho editado na tela; só vai para os Ajustes da fazenda (banco) ao clicar em Salvar.
 const podeFm=()=>!ONLINE||!!(USER&&USER.editor);
 const novoId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-function fmCarregar(force){if(force||!FM||!FM_SUJO){FM={insumos:structuredClone(CFG.insumos||[]),formulas:structuredClone(CFG.formulas||[])};FM_SUJO=false;}}
+function fmCarregar(force){if(force||!FM||!FM_SUJO){
+  FM={insumos:(CFG.insumos||[]).map(i=>({id:i.id,nome:i.nome,pkg:insKg(i)==null?null:Math.round(insKg(i)*1e4)/1e4,em:i.em})),
+      formulas:(CFG.formulas||[]).map(f=>Object.assign(structuredClone(f),{itens:itensPct(f)}))};FM_SUJO=false;}}
 function fmSujar(){FM_SUJO=true;$("#fmBarra").hidden=!podeFm();}
 function renderFormulas(){
   fmCarregar();const ed=podeFm();
@@ -1625,12 +1632,11 @@ function renderFormulas(){
   $("#fmAviso").hidden=ed;$("#fmAviso").textContent=ed?"":"Somente técnicos e administradores alteram fórmulas e preços.";
   // insumos
   const ins=FM.insumos;
-  $("#fmIns").innerHTML=`<thead><tr><th>Insumo</th><th class="n">Embalagem (kg)</th><th class="n">Preço da embalagem (R$)</th><th class="n">R$/kg</th><th>Preço de</th>${ed?"<th></th>":""}</tr></thead><tbody>`+
+  $("#fmIns").innerHTML=`<thead><tr><th>Insumo</th><th class="n">Preço (R$/kg)</th><th>Preço de</th>${ed?"<th></th>":""}</tr></thead><tbody>`+
     (ins.length?ins.map((i,k)=>`<tr data-i="${k}"><td><input data-f="nome" value="${esc(i.nome)}" placeholder="ex.: Ureia" aria-label="Nome do insumo ${k+1}"></td>
-      <td class="n"><input class="fm-n" data-f="emb" type="number" min="0" step="0.1" value="${i.emb??""}" aria-label="Embalagem em kg"></td>
-      <td class="n"><input class="fm-n" data-f="preco" type="number" min="0" step="0.01" value="${i.preco??""}" aria-label="Preço da embalagem"></td>
-      <td class="n num" data-calc="rk">${insKg(i)==null?"–":brl(insKg(i))}</td><td class="small">${i.em?dtS(i.em):"–"}</td>
-      ${ed?`<td><button class="btn" data-delins="${k}">Remover</button></td>`:""}</tr>`).join(""):`<tr><td colspan="6"><div class="empty">Nenhum insumo cadastrado.${ed?" Clique em Adicionar insumo.":""}</div></td></tr>`)+"</tbody>";
+      <td class="n"><input class="fm-n" data-f="pkg" type="number" inputmode="decimal" min="0" step="0.01" value="${i.pkg??""}" aria-label="Preço por kg do insumo ${k+1}"></td>
+      <td class="small">${i.em?dtS(i.em):"–"}</td>
+      ${ed?`<td><button class="btn" data-delins="${k}">Remover</button></td>`:""}</tr>`).join(""):`<tr><td colspan="4"><div class="empty">Nenhum insumo cadastrado.${ed?" Clique em Adicionar insumo.":""}</div></td></tr>`)+"</tbody>";
   // fórmulas
   const opIns=(sel)=>`<option value="">Escolha…</option>`+ins.map(i=>`<option value="${esc(i.id)}"${i.id===sel?" selected":""}>${esc(i.nome||"(sem nome)")}</option>`).join("");
   const opProd=(sel)=>`<option value="">Não ligada</option>`+CFG.produtos.map(p=>`<option value="${esc(p.chave)}"${p.chave===sel?" selected":""}>${esc(p.chave)}</option>`).join("");
@@ -1640,12 +1646,12 @@ function renderFormulas(){
       <div class="fm-top"><div class="field"><label>Nome da fórmula</label><input data-f="nome" value="${esc(f.nome)}" placeholder="ex.: Proteinado 0,2%"></div>
         <div class="field"><label>Produto (tipo de sal) ligado</label><select data-f="produto">${opProd(f.produto)}</select></div></div>
       ${dup?`<div class="notice warn">Outra fórmula já está ligada a ${esc(f.produto)}: só a primeira é usada no custo.</div>`:""}
-      <div class="scroll"><table class="cfg"><thead><tr><th>Insumo</th><th class="n">kg na batida</th><th class="n">% · custo</th>${ed?"<th></th>":""}</tr></thead><tbody>${
-        (f.itens||[]).map((it,j)=>{const pk=insKg(m.get(it.ins));return `<tr data-it="${j}"><td><select data-f="ins">${opIns(it.ins)}</select></td><td class="n"><input class="fm-n" data-f="kg" type="number" min="0" step="0.1" value="${it.kg??""}"></td>
-          <td class="n num">${c.kg?pc((+it.kg||0)/c.kg,1):"–"}<br><span class="small">${pk==null?(it.ins?'<span class="pill p-low">sem preço</span>':"–"):brl((+it.kg||0)*pk)}</span></td>${ed?`<td><button class="btn" data-delit="${j}" aria-label="Tirar insumo">×</button></td>`:""}</tr>`;}).join("")
+      <div class="scroll"><table class="cfg"><thead><tr><th>Insumo</th><th class="n">Inclusão (%)</th><th class="n">R$ por kg de fórmula</th>${ed?"<th></th>":""}</tr></thead><tbody>${
+        (f.itens||[]).map((it,j)=>{const pk=insKg(m.get(it.ins));return `<tr data-it="${j}"><td><select data-f="ins">${opIns(it.ins)}</select></td><td class="n"><input class="fm-n" data-f="pct" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="${it.pct??""}" aria-label="Inclusão em %"></td>
+          <td class="n num">${pk==null?(it.ins?'<span class="pill p-low">sem preço</span>':"–"):brl((+it.pct||0)/100*pk)}</td>${ed?`<td><button class="btn" data-delit="${j}" aria-label="Tirar insumo">×</button></td>`:""}</tr>`;}).join("")
         ||`<tr><td colspan="4"><div class="empty">Nenhum insumo na fórmula.</div></td></tr>`}</tbody></table></div>
       ${ed?`<div class="row" style="margin-top:8px"><button class="btn" data-addit>+ Insumo</button><button class="btn" data-delfm style="margin-left:auto">Excluir fórmula</button></div>`:""}
-      <div class="fm-tot"><div><span>Batida</span><b>${f0(c.kg)} kg</b></div><div><span>Custo da batida</span><b>${c.falta?"–":brl(c.custo)}</b></div>
+      <div class="fm-tot" style="grid-template-columns:repeat(3,1fr)"><div><span>Soma das inclusões</span><b>${nf(2).format(c.pct)}%</b>${c.pct&&!c.fecha100?'<span class="pill p-high">precisa dar 100%</span>':""}</div>
         <div><span>Custo por kg</span><b>${c.ckg==null?"–":brl(c.ckg)}</b></div><div><span>Saco de ${f0(saco)} kg</span><b>${c.ckg==null?"–":brl(c.ckg*saco)}</b></div></div>
       ${c.falta?`<p class="small" style="margin-top:6px">${c.falta} insumo(s) sem preço: custo incompleto.</p>`:""}
       <div class="field" style="margin-top:10px"><label>Observações (modo de preparo, ordem de mistura…)</label><textarea data-f="obs" rows="2" style="padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:inherit;color:inherit">${esc(f.obs||"")}</textarea></div>
@@ -1657,30 +1663,32 @@ function fmPlano(){
   const pv=previsao(ALL),porF=new Map();
   for(const l of pv.linhas){const p=produtoDe(l.tipo);const f=p&&FM.formulas.find(x=>x.produto===p.chave);const key=f?f.id:"(sem fórmula) "+(p?p.chave:l.tipo);
     const o=porF.get(key)||{f,nome:f?f.nome||"(sem nome)":(p?p.chave:l.tipo),sacos:0,kg:0};o.sacos+=l.sacos;o.kg+=l.sacos*(p?p.saco:30);porF.set(key,o);}
-  const pl=[...porF.values()].map(o=>{const c=o.f?calcFormula(o.f,FM.insumos):null;return Object.assign(o,{batKg:c?c.kg:0,bat:c&&c.kg>0?Math.ceil(o.kg/c.kg):null,custo:c&&c.ckg!=null?o.kg*c.ckg:null});});
+  const mist=(LS.get(mistKey())||[])[0]||null;   // último tamanho de misturador usado na aba Fábrica
+  const pl=[...porF.values()].map(o=>{const c=o.f?calcFormula(o.f,FM.insumos):null;return Object.assign(o,{batKg:mist,bat:c&&c.pct>0&&mist?Math.ceil(o.kg/mist):null,custo:c&&c.ckg!=null?o.kg*c.ckg:null,pctTot:c?c.pct:0});});
   return {mes:pv.mes,pl};
 }
 function fmGraficos(){
   const cs=FM.formulas.map(f=>({f,c:calcFormula(f,FM.insumos)})).filter(x=>x.c.ckg!=null);
   $("#gFmCusto").innerHTML=hbars(cs.map(({f,c})=>({l:f.nome||"(sem nome)",v:c.ckg,sub:f.produto?"→ "+f.produto:"não ligada"})).sort((a,b)=>b.v-a.v),{fmt:v=>brl(v)+"/kg"});
   const {mes,pl}=fmPlano();
-  $("#fmPlanNote").textContent=mes?`Previsão de ${mes} (aba Logística), convertida em batidas. Produtos sem fórmula ligada aparecem em cinza.`:"Sem dados para prever o próximo mês.";
-  $("#gFmPlan").innerHTML=hbars(pl.sort((a,b)=>b.kg-a.kg).map(o=>({l:o.nome,v:o.kg,cls:o.f?"accent":"none",sub:o.bat!=null?`${f0(o.bat)} batida(s) de ${f0(o.batKg)} kg`:o.f?"fórmula vazia":"sem fórmula ligada",
+  const mist=(LS.get(mistKey())||[])[0];
+  $("#fmPlanNote").textContent=mes?`Previsão de ${mes} (aba Logística) em kg a produzir${mist?`; batidas no misturador de ${f0(mist)} kg (o último usado na Fábrica)`:""}. Produtos sem fórmula ligada aparecem em cinza.`:"Sem dados para prever o próximo mês.";
+  $("#gFmPlan").innerHTML=hbars(pl.sort((a,b)=>b.kg-a.kg).map(o=>({l:o.nome,v:o.kg,cls:o.f?"accent":"none",sub:o.bat!=null?`${f0(o.bat)} batida(s) de ${f0(o.batKg)} kg`:o.f?(o.pctTot>0?"use a calculadora da Fábrica para ver as batidas":"fórmula vazia"):"sem fórmula ligada",
     tip:`${o.nome}: ${f0(o.sacos)} sacos = ${f0(o.kg)} kg${o.custo!=null?` · ${brl(o.custo)}`:""}`})),{fmt:v=>f0(v)+" kg"});
   const tot=new Map(),m=new Map(FM.insumos.map(i=>[i.id,i]));
-  for(const o of pl)if(o.f&&o.bat)for(const it of o.f.itens||[]){const q=(+it.kg||0)*o.bat;if(!q||!it.ins)continue;const t=tot.get(it.ins)||{kg:0};t.kg+=q;tot.set(it.ins,t);}
-  const linhas=[...tot].map(([id,t])=>{const i=m.get(id)||{},pk=insKg(i);return {nome:i.nome||"(insumo apagado)",kg:t.kg,emb:i.emb>0?Math.ceil(t.kg/i.emb):null,embKg:i.emb,custo:pk!=null?t.kg*pk:null};}).sort((a,b)=>b.kg-a.kg);
-  $("#fmCompra").innerHTML=linhas.length?table([{t:"Insumo",f:r=>`<b>${esc(r.nome)}</b>`},{t:"kg",n:1,f:r=>f0(r.kg)},{t:"Embalagens",n:1,f:r=>r.emb==null?"–":`${f0(r.emb)} × ${f0(r.embKg)} kg`},{t:"Custo estimado",n:1,f:r=>r.custo==null?"–":brl(r.custo)}],linhas)
+  // kg de cada insumo = kg a produzir × % de inclusão
+  for(const o of pl)if(o.f&&o.pctTot>0)for(const it of itensPct(o.f)){const q=o.kg*(+it.pct||0)/o.pctTot;if(!q||!it.ins)continue;const t=tot.get(it.ins)||{kg:0};t.kg+=q;tot.set(it.ins,t);}
+  const linhas=[...tot].map(([id,t])=>{const i=m.get(id)||{},pk=insKg(i);return {nome:i.nome||"(insumo apagado)",kg:t.kg,pk,custo:pk!=null?t.kg*pk:null};}).sort((a,b)=>b.kg-a.kg);
+  $("#fmCompra").innerHTML=linhas.length?table([{t:"Insumo",f:r=>`<b>${esc(r.nome)}</b>`},{t:"kg",n:1,f:r=>f0(r.kg)},{t:"R$/kg",n:1,f:r=>r.pk==null?"–":brl(r.pk)},{t:"Custo estimado",n:1,f:r=>r.custo==null?"–":brl(r.custo)}],linhas)
     +`<p class="small">Total estimado: <b>${brl(sum(linhas,r=>r.custo))}</b>${linhas.some(r=>r.custo==null)?" (há insumos sem preço)":""}.</p>`
     :vazio("Ligue as fórmulas aos produtos e cadastre os insumos para ver a compra do próximo mês.");
 }
 // edição (delegada)
 $("#v-formulas").addEventListener("input",e=>{const el=e.target,f=el.dataset.f;if(!f||!podeFm())return;fmCarregar();
   const tr=el.closest("[data-i]"),card=el.closest("[data-fm]");
-  if(tr){const i=FM.insumos[+tr.dataset.i];i[f]=f==="nome"?el.value:toNum(el.value);if(f!=="nome")i.em=diaLocal();
-    const c=tr.querySelector('[data-calc="rk"]');if(c)c.textContent=insKg(i)==null?"–":brl(insKg(i));}
+  if(tr){const i=FM.insumos[+tr.dataset.i];i[f]=f==="nome"?el.value:toNum(el.value);if(f!=="nome")i.em=diaLocal();}
   else if(card){const fm=FM.formulas[+card.dataset.fm],it=el.closest("[data-it]");
-    if(it){fm.itens[+it.dataset.it][f]=f==="kg"?toNum(el.value):el.value;}else fm[f]=el.value;}
+    if(it){fm.itens[+it.dataset.it][f]=f==="pct"?toNum(el.value):el.value;}else fm[f]=el.value;}
   fmSujar();});
 // redesenha depois que o foco já foi para o próximo campo e devolve o cursor a ele
 function fmFoco(){const a=document.activeElement;if(!a||!a.dataset||!a.dataset.f||!a.closest("#v-formulas"))return null;
@@ -1689,22 +1697,24 @@ function fmVoltarFoco(k){if(!k)return;let base=$("#v-formulas");if(k.i!=null)bas
   if(base&&k.it!=null)base=base.querySelector(`[data-it="${k.it}"]`);const el=base&&base.querySelector(`[data-f="${k.f}"]`);if(el)el.focus();}
 $("#v-formulas").addEventListener("change",e=>{if(e.target.dataset.f&&podeFm())setTimeout(()=>{const k=fmFoco();renderFormulas();fmVoltarFoco(k);},0);});
 $("#v-formulas").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!podeFm())return;fmCarregar();const card=b.closest("[data-fm]");
-  if(b.id==="fmAddIns"){FM.insumos.push({id:novoId("i"),nome:"",emb:null,preco:null,em:diaLocal()});fmSujar();renderFormulas();const l=$("#fmIns tbody tr:last-child [data-f=nome]");l&&l.focus();}
-  else if(b.id==="fmAddForm"){FM.formulas.push({id:novoId("f"),nome:"",produto:"",itens:[{ins:"",kg:null}],obs:""});fmSujar();renderFormulas();const l=$("#fmLista .fm-card:last-child [data-f=nome]");l&&(l.focus(),l.scrollIntoView({block:"center"}));}
+  if(b.id==="fmAddIns"){FM.insumos.push({id:novoId("i"),nome:"",pkg:null,em:diaLocal()});fmSujar();renderFormulas();const l=$("#fmIns tbody tr:last-child [data-f=nome]");l&&l.focus();}
+  else if(b.id==="fmAddForm"){FM.formulas.push({id:novoId("f"),nome:"",produto:"",itens:[{ins:"",pct:null}],obs:""});fmSujar();renderFormulas();const l=$("#fmLista .fm-card:last-child [data-f=nome]");l&&(l.focus(),l.scrollIntoView({block:"center"}));}
   else if(b.dataset.delins!=null){const i=FM.insumos[+b.dataset.delins];const usado=FM.formulas.filter(f=>(f.itens||[]).some(it=>it.ins===i.id)).map(f=>f.nome||"(sem nome)");
     if(usado.length&&b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Usado em "+usado.length+" fórmula(s): confirmar";b.classList.add("primary");return;}
     FM.insumos.splice(+b.dataset.delins,1);fmSujar();renderFormulas();}
-  else if(card&&b.hasAttribute("data-addit")){FM.formulas[+card.dataset.fm].itens.push({ins:"",kg:null});fmSujar();renderFormulas();}
+  else if(card&&b.hasAttribute("data-addit")){FM.formulas[+card.dataset.fm].itens.push({ins:"",pct:null});fmSujar();renderFormulas();}
   else if(card&&b.dataset.delit!=null){FM.formulas[+card.dataset.fm].itens.splice(+b.dataset.delit,1);fmSujar();renderFormulas();}
   else if(card&&b.hasAttribute("data-delfm")){if(b.dataset.ok!=="1"){b.dataset.ok="1";b.textContent="Confirmar exclusão";b.classList.add("primary");return;}
     FM.formulas.splice(+card.dataset.fm,1);fmSujar();renderFormulas();}
 });
 $("#fmDesfazer").onclick=()=>{fmCarregar(true);renderFormulas();toast("Alterações desfeitas.");};
 $("#fmSalvar").onclick=async()=>{
-  const ins=FM.insumos.filter(i=>(i.nome||"").trim()).map(i=>Object.assign(i,{nome:i.nome.trim().toUpperCase()}));
+  const ins=FM.insumos.filter(i=>(i.nome||"").trim()).map(i=>({id:i.id,nome:i.nome.trim().toUpperCase(),pkg:i.pkg>0?+i.pkg:null,em:i.em||null}));
   const nomes=ins.map(i=>i.nome);if(new Set(nomes).size!==nomes.length){toast("Há insumos com o mesmo nome. Deixe cada nome único.");return;}
   const ids=new Set(ins.map(i=>i.id));
-  const forms=FM.formulas.filter(f=>(f.nome||"").trim()||(f.itens||[]).some(it=>it.ins)).map(f=>Object.assign(f,{nome:(f.nome||"").trim(),itens:(f.itens||[]).filter(it=>it.ins&&ids.has(it.ins)&&+it.kg>0).map(it=>({ins:it.ins,kg:+it.kg}))}));
+  const forms=FM.formulas.filter(f=>(f.nome||"").trim()||(f.itens||[]).some(it=>it.ins)).map(f=>Object.assign(f,{nome:(f.nome||"").trim(),itens:itensPct(f).filter(it=>it.ins&&ids.has(it.ins)&&+it.pct>0).map(it=>({ins:it.ins,pct:+it.pct}))}));
+  const torta=forms.find(f=>f.itens.length&&!calcFormula(f,ins).fecha100);
+  if(torta){toast(`A fórmula ${torta.nome||"(sem nome)"} soma ${nf(2).format(calcFormula(torta,ins).pct)}%: ajuste as inclusões para dar 100%.`);return;}
   if(forms.some(f=>!f.nome)){toast("Dê um nome a cada fórmula.");return;}
   const novo=Object.assign({},CFG,{insumos:ins,formulas:forms});
   FM_SUJO=false;$("#fmBarra").hidden=true;
@@ -1801,12 +1811,12 @@ function setFab(d){FAB={saidas:(d&&d.fabrica_saidas)||(d&&d.saidas)||[],producao
 const podeFab=()=>!ONLINE||!!(USER&&USER.editor);
 let FB_FORM=null,FB_EDIT=null,FB_ITENS=[{tipo:"",qtd:null,un:"sacos"}],FB_RET="";
 const mistKey=()=>"mist:"+(FAZ||"local");
-function fbFormulas(){return (CFG.formulas||[]).filter(f=>calcFormula(f).kg>0);}
-// batida escalada para o misturador: kg de cada insumo = kg na fórmula × misturador ÷ total da fórmula
-function fbEscala(f,mist,bat){const c=calcFormula(f),m=new Map((CFG.insumos||[]).map(i=>[i.id,i]));if(!c.kg||!(mist>0))return null;
-  const fat=mist/c.kg,itens=(f.itens||[]).filter(it=>+it.kg>0).map(it=>{const i=m.get(it.ins)||{};return {nome:i.nome||"(insumo apagado)",kg:(+it.kg)*fat,tot:(+it.kg)*fat*bat,pct:(+it.kg)/c.kg};});
+function fbFormulas(){return (CFG.formulas||[]).filter(f=>calcFormula(f).pct>0);}
+// batida no misturador: kg de cada insumo = % de inclusão × tamanho do misturador
+function fbEscala(f,mist,bat){const c=calcFormula(f),m=new Map((CFG.insumos||[]).map(i=>[i.id,i]));if(!(c.pct>0)||!(mist>0))return null;
+  const itens=itensPct(f).filter(it=>+it.pct>0).map(it=>{const i=m.get(it.ins)||{},fr=(+it.pct)/c.pct;return {nome:i.nome||"(insumo apagado)",kg:fr*mist,tot:fr*mist*bat,pct:(+it.pct)/100};});
   const prod=(CFG.produtos||[]).find(p=>p.chave===f.produto),saco=prod?prod.saco:30;
-  return {itens,mist,bat,saco,sacos:mist/saco,ckg:c.ckg};}
+  return {itens,mist,bat,saco,sacos:mist/saco,ckg:c.ckg,soma:c.pct};}
 function renderFabrica(){
   const ed=podeFab();document.querySelectorAll("#v-fabrica .fb-ed").forEach(e=>e.hidden=!ed);
   $("#fbAviso").hidden=ed;$("#fbAviso").textContent=ed?"":"Só técnicos e administradores registram saídas e produção. Você pode usar a calculadora e ver os registros.";
@@ -1827,7 +1837,7 @@ function fbCalc(){
   if(!e){$("#fbRes").innerHTML=vazio("Informe o tamanho do misturador.");return;}
   $("#fbRes").innerHTML=`<div class="scroll"><table><thead><tr><th>Insumo</th><th class="n">kg por batida</th>${bat>1?`<th class="n">kg em ${bat} batidas</th>`:""}<th class="n">%</th></tr></thead><tbody>${
       e.itens.map(i=>`<tr><td><b>${esc(i.nome)}</b></td><td class="n num"><b>${f1(i.kg)}</b></td>${bat>1?`<td class="n num">${f1(i.tot)}</td>`:""}<td class="n num">${pc(i.pct,1)}</td></tr>`).join("")
-    }<tr><td><b>Total</b></td><td class="n num"><b>${f0(e.mist)}</b></td>${bat>1?`<td class="n num"><b>${f0(e.mist*bat)}</b></td>`:""}<td class="n num">100%</td></tr></tbody></table></div>
+    }<tr><td><b>Total</b></td><td class="n num"><b>${f0(e.mist)}</b></td>${bat>1?`<td class="n num"><b>${f0(e.mist*bat)}</b></td>`:""}<td class="n num">${nf(2).format(e.soma)}%</td></tr></tbody></table></div>${Math.abs(e.soma-100)>=0.05?`<p class="small"><span class="pill p-high">Fórmula soma ${nf(2).format(e.soma)}%</span> os kg foram ajustados para fechar o misturador; corrija a fórmula.</p>`:""}
     <div class="fm-tot" style="grid-template-columns:repeat(3,1fr)"><div><span>Rende por batida</span><b>${fS(Math.round(e.sacos*10)/10)} sacos</b></div><div><span>Total (${bat} batida${bat>1?"s":""})</span><b>${fS(Math.round(e.sacos*bat*10)/10)} sacos</b></div>
       <div><span>Custo por batida</span><b>${e.ckg==null?"–":brl(e.ckg*e.mist)}</b></div></div><p class="small" style="margin-top:6px">Saco de ${f0(e.saco)} kg (produto ${esc(f.produto||"não ligado: 30 kg")}).</p>`;
 }

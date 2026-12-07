@@ -141,6 +141,10 @@ tocar abre os tratos do pasto; em Auditoria, tocar num tipo de alerta filtra a t
 - **Fórmulas**: a **% de inclusão** de cada insumo (a soma precisa dar 100%; o app não salva se não der). Mostra o
   quanto cada insumo pesa no custo, o **custo por kg** (Σ % × R$/kg) e o custo do saco. Ligue a fórmula a um produto
   (tipo de sal) dos Ajustes: o custo dela passa a ser o preço desse produto (travado em Ajustes) e entra na Logística.
+- As fórmulas aparecem **fechadas**, uma linha cada (nome, produto ligado, ativa/inativa, soma das inclusões e
+  custo por kg). Toque para abrir; só uma fica aberta por vez.
+- **Dieta ativa/inativa**: a inativa continua guardada, mas vai para o fim da lista e **não entra** na calculadora da
+  Fábrica, no planejamento de batidas, na compra de insumos nem no custo do produto (Logística/Ajustes).
 - Os **kg de cada insumo** saem na aba **Fábrica**: % de inclusão × tamanho do misturador.
 - **Planejamento de batidas**: a previsão do próximo mês em kg a produzir (e nº de batidas no último misturador
   usado na Fábrica) e a lista de **compra de insumos** (kg × % de inclusão, com custo estimado).

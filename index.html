@@ -108,6 +108,8 @@ section.view.on{display:grid}
 .kpi .v{font:600 30px/1.1 var(--display);font-variant-numeric:tabular-nums}
 .kpi .s{font-size:13px;color:var(--muted)}
 .kpi{border-left:4px solid var(--line)}
+.kpi.sk{border-left-color:var(--accent)}.sk-l{display:grid;grid-template-columns:10px 1fr auto 40px;gap:8px;align-items:center;font-size:14px;padding:2px 0}
+.sk-l i{width:10px;height:10px;border-radius:50%}.sk-l b{font:600 18px var(--display);font-variant-numeric:tabular-nums}.sk-l small{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 .kpi.ok{border-left-color:var(--ok)}.kpi.high{border-left-color:var(--high)}.kpi.low{border-left-color:var(--low)}.kpi.acc{border-left-color:var(--accent)}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .p-ok{background:var(--ok-soft);color:var(--ok)}.p-high{background:var(--high-soft);color:var(--high)}.p-low{background:var(--low-soft);color:var(--low)}.p-none{background:var(--none-soft);color:var(--none)}
@@ -314,15 +316,12 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
   <!-- VISÃO GERAL -->
   <section class="view" id="v-visao">
     <div class="grid g4" id="kpis"></div>
-    <div class="grid g2">
-      <div class="card"><h2>Consumo por retiro</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="bullets"></div></div>
-      <div class="card"><h2>Situação dos pastos</h2><p class="note">Cada pasto avaliado no período, pelo consumo acumulado contra a faixa da meta.</p><div id="donut"></div></div>
-    </div>
-    <div class="card"><h2>Resumo por retiro</h2><div class="scroll" id="tRetiro"></div></div>
+    <div class="card"><h2>Consumo por suplemento</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="gSupl"></div></div>
   </section>
 
   <!-- RELATÓRIO -->
   <section class="view" id="v-relatorio">
+    <div class="card"><h2>Consumo por retiro</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="bullets"></div></div>
     <div class="grid g2" style="align-items:start">
       <div class="card"><h2>Animais suplementados por retiro</h2><p class="note">Média de cabeças no período filtrado.</p><div id="gRelAn"></div></div>
       <div class="card"><h2>Situação dos pastos, por retiro</h2><p class="note">Proporção dos pastos avaliados em cada situação. O número à direita é o total de pastos avaliados.</p><div id="gRelSt"></div></div>
@@ -332,6 +331,7 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
       <div class="card"><h2>Sacos fornecidos por produto</h2><p class="note">Total no período filtrado.</p><div id="gRelProd"></div></div>
     </div>
     <h2 class="det-tit">Detalhamento</h2>
+    <div class="card"><h2>Resumo por retiro</h2><p class="note">Animais = mapa de gado do cabeçalho da planilha (último mês do retiro no período).</p><div class="scroll" id="tRetiro"></div></div>
     <div class="card"><h2>Relatório por retiro e produto</h2>
       <p class="note">Animais = média de cabeças no período. Peso médio ponderado pelo número de animais de cada linha da planilha. Lotação em UA/ha pelo mapa de gado do último mês do retiro.</p>
       <div class="scroll" id="tRel"></div></div>
@@ -829,6 +829,16 @@ function agg(rows){
 function statusOf(c,mn,mx){if(c==null)return null;if(mn==null||mx==null)return "Sem Meta";return c>mx?"Acima":(c<mn?"Abaixo":"Dentro");}
 const stCls=s=>s==="Acima"?"high":s==="Abaixo"?"low":s==="Dentro"?"ok":"none";
 function pastosAgg(rows){return [...groupBy(rows,r=>r.chave)].map(([k,g])=>Object.assign({chave:k,retiro:g[0].retiro,pasto:g[0].pasto,rows:g},agg(g)));}
+// Animais do MAPA DE GADO (cabeçalho da planilha: total e por suplemento, colunas F a L).
+// Por retiro, vale o último mês do período que tem mapa; com um produto filtrado, a coluna desse suplemento NESSE mês
+// (rows deve vir sem o filtro de produto: um retiro que trocou de suplemento conta 0 no antigo).
+function animaisMapa(rows,produto){let tot=0,algum=false;
+  const pk=produto?produtoDe(up(produto)):null;
+  for(const [,g] of groupBy(rows,r=>r.retiro)){const cm=g.filter(r=>r.mapa>0);if(!cm.length)continue;
+    const ult=Math.max(...cm.map(r=>r.mesKey)),r0=cm.find(r=>r.mesKey===ult);algum=true;
+    if(!produto){tot+=Math.max(0,...cm.filter(r=>r.mesKey===ult).map(r=>r.mapa||0));continue;}
+    const ap=r0.animProd||{};for(const k in ap)if(ap[k]>0&&(up(k)===up(produto)||(pk&&produtoDe(k)===pk)))tot+=ap[k];}
+  return algum?tot:null;}
 function animaisSup(rows){
   const meses=groupBy(rows,r=>r.mesKey);if(!meses.size)return null;let tot=0;
   for(const [,gm] of meses){let s=0;for(const [,g] of groupBy(gm,r=>r.chave)){const dv=sum(g,r=>r.diasV);
@@ -883,7 +893,7 @@ function previsao(rows){
 /* ======================= ESTADO / FILTROS ======================= */
 let RAW=[],ALL=[],SRC="Exemplo fictício",ERROS=[];
 const F={ano:"",mes:"",ret:"",prod:"",per:"",cat:""};
-function filtered(opts={}){return ALL.filter(r=>(!F.ano||r.ano==F.ano)&&(opts.ignoreMes||!F.mes||r.mes===F.mes)&&(!F.ret||r.retiro===F.ret)&&(!F.prod||r.tipo===F.prod)&&(!F.per||r.periodo===F.per)&&(!F.cat||r.catP===F.cat));}
+function filtered(opts={}){return ALL.filter(r=>(!F.ano||r.ano==F.ano)&&(opts.ignoreMes||!F.mes||r.mes===F.mes)&&(!F.ret||r.retiro===F.ret)&&(opts.ignoreProd||!F.prod||r.tipo===F.prod)&&(!F.per||r.periodo===F.per)&&(!F.cat||r.catP===F.cat));}
 function fillSelect(id,vals,cur,labelAll){const s=document.getElementById(id);s.innerHTML=`<option value="">${labelAll}</option>`+vals.map(v=>`<option value="${esc(v)}"${String(v)===String(cur)?" selected":""}>${esc(v)}</option>`).join("");}
 function refreshFilters(){
   const anos=[...new Set(ALL.map(r=>r.ano))].sort();
@@ -907,6 +917,9 @@ const brl=v=>v==null?"–":new Intl.NumberFormat("pt-BR",{style:"currency",curre
 const dt=d=>d?`${String(d.getUTCDate()).padStart(2,"0")}/${String(d.getUTCMonth()+1).padStart(2,"0")}/${d.getUTCFullYear()}`:"–";
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const pill=s=>`<span class="pill p-${stCls(s)}">${esc(s==="Dentro"?"Dentro da meta":s==="Acima"?"Acima do limite":s==="Abaixo"?"Abaixo do limite":(s||"–"))}</span>`;
+// três situações dos pastos num quadradinho só (Visão geral)
+function situacaoKpi(d,ac,ab,aval){const l=(n,t,c)=>`<div class="sk-l" title="${n} de ${aval} pastos avaliados"><i style="background:var(--${c})"></i><span>${t}</span><b>${aval?pc(n/aval):"–"}</b><small>${n}</small></div>`;
+  return `<div class="card kpi sk"><h3>Situação dos pastos</h3>${l(d,"Dentro da meta","ok")}${l(ac,"Acima do limite","high")}${l(ab,"Abaixo do limite","low")}<div class="s">${aval} pastos avaliados</div></div>`;}
 function kpi(t,v,s,cls=""){return `<div class="card kpi ${cls}"><h3>${esc(t)}</h3><div class="v">${v}</div><div class="s">${s||""}</div></div>`;}
 function table(cols,rows,opts={}){
   if(!rows.length)return `<div class="empty">Nada para mostrar com estes filtros.</div>`;
@@ -1059,14 +1072,16 @@ function render(){
   document.getElementById("kpis").innerHTML=
     kpi("Consumo real",f3(a.cons)+" <small class='small'>kg/cab/dia</small>",`Meta ${f3(a.meta)} · faixa ${f3(a.lmin)} a ${f3(a.lmax)}`,stCls(a.status)==="none"?"acc":stCls(a.status))+
     kpi("Variação contra a meta",varM==null?"–":(varM>0?"+":"")+pc(varM,1),a.status?pill(a.status):"",stCls(a.status)==="none"?"acc":stCls(a.status))+
-    kpi("Pastos dentro da meta",pc(div(cnt("Dentro"),aval)),`${cnt("Dentro")} de ${aval} pastos avaliados`,"ok")+
-    kpi("Animais suplementados",f0(animaisSup(rows)),`Lotação ${f2(txLotacao(rows))} UA/ha · consumo ${pc(a.pv,3)} PV`,"acc");
+    situacaoKpi(cnt("Dentro"),cnt("Acima"),cnt("Abaixo"),aval)+
+    kpi("Animais (mapa de gado)",animaisMapa(filtered({ignoreProd:true}),F.prod)==null?"–":f0(animaisMapa(filtered({ignoreProd:true}),F.prod)),`${F.prod?"suplemento "+esc(F.prod)+" · ":""}último mês de cada retiro · Lotação ${f2(txLotacao(rows))} UA/ha`,"acc");
+  const SEMT="Sem tipo de sal";   // tratos sem tipo de sal na planilha ficam por último
+  const porSupl=[...groupBy(rows,r=>r.prod?r.prod.chave:(r.tipo||SEMT))].map(([k,g])=>Object.assign({nome:k},agg(g))).filter(x=>x.cons!=null).sort((x,y)=>(x.nome===SEMT)-(y.nome===SEMT)||natural(x.nome,y.nome));
+  document.getElementById("gSupl").innerHTML=porSupl.length?bullets(porSupl):vazio();
   const porRet=[...groupBy(rows,r=>r.retiro)].map(([k,g])=>Object.assign({nome:k},agg(g))).sort((x,y)=>(y.cons||0)-(x.cons||0));
   document.getElementById("bullets").innerHTML=bullets(porRet);
-  document.getElementById("donut").innerHTML=donut([{t:"Dentro da meta",n:cnt("Dentro"),cls:"ok"},{t:"Acima do limite",n:cnt("Acima"),cls:"high"},{t:"Abaixo do limite",n:cnt("Abaixo"),cls:"low"},{t:"Sem meta",n:cnt("Sem Meta"),cls:"none"}]);
-  const tR=[...groupBy(rows,r=>r.retiro)].map(([k,g])=>{const x=agg(g);const pp=pastosAgg(g);return Object.assign({ret:k,an:animaisSup(g),pastos:pp.length,dentro:pp.filter(p=>p.status==="Dentro").length,aval:pp.filter(p=>p.status&&p.status!=="Sem Meta").length,sacos:sum(g,r=>r.sacos),lot:txLotacao(g)},x);}).sort((a,b)=>a.ret.localeCompare(b.ret));
+  const tR=[...groupBy(rows,r=>r.retiro)].map(([k,g])=>{const x=agg(g);const pp=pastosAgg(g);return Object.assign({ret:k,an:animaisMapa(filtered({ignoreProd:true}).filter(r=>r.retiro===k),F.prod),pastos:pp.length,dentro:pp.filter(p=>p.status==="Dentro").length,aval:pp.filter(p=>p.status&&p.status!=="Sem Meta").length,sacos:sum(g,r=>r.sacos),lot:txLotacao(g)},x);}).sort((a,b)=>a.ret.localeCompare(b.ret));
   document.getElementById("tRetiro").innerHTML=table([
-    {t:"Retiro",f:r=>`<b>${esc(r.ret)}</b>`},{t:"Animais",n:1,f:r=>f0(r.an)},{t:"Lotação UA/ha",n:1,f:r=>f2(r.lot)},{t:"Consumo",n:1,f:r=>f3(r.cons)},{t:"Meta",n:1,f:r=>f3(r.meta)},
+    {t:"Retiro",f:r=>`<b>${esc(r.ret)}</b>`},{t:"Animais (mapa)",n:1,f:r=>r.an==null?"–":f0(r.an)},{t:"Lotação UA/ha",n:1,f:r=>f2(r.lot)},{t:"Consumo",n:1,f:r=>f3(r.cons)},{t:"Meta",n:1,f:r=>f3(r.meta)},
     {t:"% PV",n:1,f:r=>pc(r.pv,3)},{t:"Situação",f:r=>pill(r.status)},{t:"Pastos na meta",n:1,f:r=>`${r.dentro}/${r.aval}`},{t:"Sacos",n:1,f:r=>f0(r.sacos)}],tR);
 
   // Relatório: retiro com quebra por produto

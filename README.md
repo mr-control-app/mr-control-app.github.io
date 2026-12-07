@@ -93,6 +93,17 @@ a cada 3 dias sozinho. Para testar: **Actions → Manter ativo → Run workflow*
   para consulta rápida mesmo com filtros aplicados.
 - A tabela Resumo por retiro fica na aba **Relatório**.
 
+## Histórico
+- O gráfico principal é interativo:
+  - **Indicador:** consumo, % da meta, sacos ou animais.
+  - **Período:** 6 meses, 12 meses ou tudo (vale também para os gráficos de animais e lotação).
+  - **Comparar:** geral, por retiro ou por suplemento. Até 4 linhas de cada vez; por padrão, os 4 de maior volume.
+    Cada um mantém a sua cor enquanto estiver marcado.
+  - **Passar o dedo ou o mouse** num mês mostra um balão com consumo, meta, % da meta, animais, lotação e sacos
+    (ou o valor de cada linha comparada). No teclado: setas e Enter.
+  - **Tocar num mês** (no gráfico ou nas barras de animais e lotação) abre o detalhe daquele mês: números do mês e
+    consumo por retiro e por suplemento. O botão "Ver este mês na Visão geral" aplica o filtro do mês.
+
 ## Navegação
 As abas ficam em 4 grupos (linha de cima); embaixo aparecem só as abas do grupo escolhido. Ao voltar a um grupo,
 abre a última aba usada nele. Os endereços das abas (#pastos, #fabrica…) continuam os mesmos.

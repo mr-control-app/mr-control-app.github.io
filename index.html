@@ -113,6 +113,26 @@ section.view.on{display:grid}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .p-ok{background:var(--ok-soft);color:var(--ok)}.p-high{background:var(--high-soft);color:var(--high)}.p-low{background:var(--low-soft);color:var(--low)}.p-none{background:var(--none-soft);color:var(--none)}
 .scroll{overflow-x:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:7px 12px;font:500 13px var(--body);color:var(--muted);cursor:pointer;min-height:36px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.hx-bar{display:flex;flex-wrap:wrap;gap:8px}
+.hx-sel{display:flex;flex-wrap:wrap;gap:6px}
+.hx-sel button{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;font:500 13px var(--body);cursor:pointer;min-height:34px;display:inline-flex;align-items:center;gap:6px}
+.hx-sel button i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.hx-sel button[aria-pressed="true"]{border-color:var(--ink)}
+.hx-plot{position:relative}
+.hx-plot svg{touch-action:pan-y;outline:none}.hx-plot svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.hx-tt{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:8px 10px;font-size:13px;min-width:180px;z-index:5}
+.hx-tt b.t{display:block;margin-bottom:4px}.hx-tt .l{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;padding:1px 0}
+.hx-tt .l i{width:9px;height:9px;border-radius:50%}.hx-tt .l span:last-child{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}.hx-tt small{color:var(--muted);display:block;margin-top:4px}
+.hx-det{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px}
+.hx-det .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.hx-st{display:flex;flex-wrap:wrap;gap:8px 20px}.hx-st div{display:flex;flex-direction:column}.hx-st small{color:var(--muted);font-size:12px}.hx-st b{font:600 18px var(--display);font-variant-numeric:tabular-nums}
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#6a4ce2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#9887ef}}
+:root[data-theme="dark"]{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#9887ef}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-weight:600;color:var(--muted);font-size:12px;white-space:nowrap;position:sticky;top:0;background:var(--surface)}
@@ -364,7 +384,17 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
 
   <!-- TENDÊNCIA -->
   <section class="view" id="v-tendencia">
-    <div class="card"><h2>Consumo × meta, mês a mês</h2><p class="note">Linha = consumo real; faixa = tolerância da meta. Respeita os filtros de retiro, produto, período e categoria.</p><div id="line"></div></div>
+    <div class="card" id="hxCard"><h2 id="hxTit">Consumo × meta, mês a mês</h2>
+      <div class="hx-bar">
+        <div class="seg" role="group" aria-label="Indicador" id="hxInd"><button data-v="cons">Consumo</button><button data-v="pct">% da meta</button><button data-v="sacos">Sacos</button><button data-v="anim">Animais</button></div>
+        <div class="seg" role="group" aria-label="Período" id="hxPer"><button data-v="6">6 meses</button><button data-v="12">12 meses</button><button data-v="0">Tudo</button></div>
+        <div class="seg" role="group" aria-label="Comparar" id="hxCmp"><button data-v="">Geral</button><button data-v="ret">Por retiro</button><button data-v="sup">Por suplemento</button></div>
+      </div>
+      <div class="hx-sel" id="hxSel" hidden></div>
+      <p class="note" id="hxNote"></p>
+      <div id="line" class="hx-plot"></div>
+      <div id="hxDet" class="hx-det" hidden></div>
+    </div>
     <div class="grid g2" style="align-items:start">
       <div class="card"><h2>Animais suplementados por mês</h2><div id="barAnim"></div></div>
       <div class="card"><h2>Lotação por mês (UA/ha)</h2><div id="barLot"></div></div>
@@ -948,7 +978,7 @@ function barChart(items,fmt){
   const it=items.filter(i=>i.v!=null);if(!it.length)return `<div class="empty">Sem dados.</div>`;
   const W=520,H=220,L=10,T=22,B=28;const mx=Math.max(...it.map(i=>i.v))*1.15||1;const bw=(W-L*2)/items.length;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${items.map((i,k)=>{if(i.v==null)return "";const h=(H-T-B)*i.v/mx;const x=L+k*bw+bw*0.15,w=bw*0.7,y=H-B-h;const last=k===items.length-1;
-    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--accent)" opacity="${last?1:0.55}"><title>${esc(i.full)}: ${fmt(i.v)}</title></rect><text x="${x+w/2}" y="${y-5}" text-anchor="middle" style="fill:var(--ink)">${fmt(i.v)}</text><text x="${x+w/2}" y="${H-B+16}" text-anchor="middle">${esc(i.l)}</text>`;}).join("")}<line class="axis" x1="${L}" x2="${W-L}" y1="${H-B}" y2="${H-B}"/></svg>`;
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--accent)" opacity="${last?1:0.55}"><title>${esc(i.full)}: ${fmt(i.v)}</title></rect>${items.length>14?"":`<text x="${x+w/2}" y="${y-5}" text-anchor="middle" style="fill:var(--ink)">${fmt(i.v)}</text>`}${items.length>14&&k%Math.ceil(items.length/12)&&!last?"":`<text x="${x+w/2}" y="${H-B+16}" text-anchor="middle">${esc(i.l)}</text>`}${i.k!=null?`<rect data-k="${i.k}" tabindex="0" x="${L+k*bw}" y="${T-18}" width="${bw}" height="${H-B-T+18}" fill="transparent" style="cursor:pointer"><title>${esc(i.full)}: ${fmt(i.v)} · toque para ver o detalhe do mês</title></rect>`:""}`;}).join("")}<line class="axis" x1="${L}" x2="${W-L}" y1="${H-B}" y2="${H-B}"/></svg>`;
 }
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const n=x/p;return (n<1.5?1:n<3?2:n<7?5:10)*p;}
 function bullets(items){
@@ -1026,6 +1056,112 @@ function colPares(itens){
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Saída de fábrica e fornecido por mês">${g}${bars}</svg>`+
     `<div class="legend g-leg"><span><i style="background:var(--none)"></i>Saída de fábrica</span><span><i style="background:var(--accent)"></i>Fornecido no cocho</span><span>sacos</span></div>`;
 }
+/* ======================= HISTÓRICO INTERATIVO ======================= */
+const HX={ind:"cons",per:"0",cmp:"",sel:{ret:[],sup:[]},mes:null,cur:null,ctx:null};
+const HX_SEM="Sem tipo de sal",HX_MAX=4;
+const hxSup=r=>r.prod?r.prod.chave:(r.tipo||HX_SEM);
+const HX_IND={cons:{t:"Consumo",u:"kg/cab/dia",fmt:f3,tit:"Consumo × meta, mês a mês"},
+  pct:{t:"% da meta",u:"diferença para a meta",fmt:v=>v==null?"–":(v>0?"+":"")+pc(v,1),tit:"Consumo contra a meta (%), mês a mês"},
+  sacos:{t:"Sacos",u:"sacos fornecidos",fmt:f0,tit:"Sacos fornecidos, mês a mês"},
+  anim:{t:"Animais",u:"média de cabeças",fmt:f0,tit:"Animais suplementados, mês a mês"}};
+function hxVal(g,ind){if(!g||!g.length)return null;if(ind==="sacos")return sum(g,r=>r.sacos);if(ind==="anim")return animaisSup(g);
+  const x=agg(g);if(ind==="pct")return x.cons!=null&&x.meta?x.cons/x.meta-1:null;return x.cons;}
+function hxCorte(meses){const n=+HX.per;return n?meses.slice(-n):meses;}
+function hxSegs(){for(const [id,k] of [["hxInd","ind"],["hxPer","per"],["hxCmp","cmp"]])
+  document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===HX[k])));}
+function hxRender(rowsH){
+  const el=document.getElementById("line");if(!el)return;hxSegs();
+  const I=HX_IND[HX.ind];document.getElementById("hxTit").textContent=I.tit;
+  const meses=hxCorte([...groupBy(rowsH,r=>r.mesKey)].sort((a,b)=>a[0]-b[0]));
+  const sel=document.getElementById("hxSel");let series;
+  if(!HX.cmp){sel.hidden=true;
+    series=[{nome:"Geral",cor:"var(--accent)",pts:meses.map(([k,g])=>{const x=agg(g);return {k,g,v:hxVal(g,HX.ind),x};})}];}
+  else{const keyF=HX.cmp==="ret"?r=>r.retiro:hxSup;
+    const tot=[...groupBy(rowsH,keyF)].map(([k,g])=>[k,sum(g,r=>r.kg||0)||sum(g,r=>r.sacos)]).sort((a,b)=>b[1]-a[1]);
+    let S=HX.sel[HX.cmp]=HX.sel[HX.cmp].filter(o=>tot.some(t=>t[0]===o.k));
+    if(!S.length)S=HX.sel[HX.cmp]=tot.slice(0,HX_MAX).map((t,i)=>({k:t[0],slot:i+1}));
+    const ordem=tot.map(t=>t[0]).sort((a,b)=>(a===HX_SEM)-(b===HX_SEM)||a.localeCompare(b,"pt-BR",{numeric:true}));
+    sel.hidden=false;sel.innerHTML=ordem.map(k=>{const o=S.find(x=>x.k===k);return `<button data-k="${esc(k)}" aria-pressed="${!!o}"><i${o?` style="background:var(--s${o.slot})"`:""}></i>${esc(k)}</button>`;}).join("");
+    sel.querySelectorAll("button").forEach(b=>b.onclick=()=>{const L=HX.sel[HX.cmp],i=L.findIndex(o=>o.k===b.dataset.k);
+      if(i>=0){if(L.length>1)L.splice(i,1);}
+      else{if(L.length>=HX_MAX){document.getElementById("hxNote").textContent=`Compare até ${HX_MAX} de cada vez: desmarque um para incluir outro.`;return;}
+        const usados=L.map(o=>o.slot);L.push({k:b.dataset.k,slot:[1,2,3,4].find(n=>!usados.includes(n))});}
+      hxRender(rowsH);});
+    series=S.map(o=>({nome:o.k,cor:`var(--s${o.slot})`,pts:meses.map(([k,g])=>{const gg=g.filter(r=>keyF(r)===o.k);return {k,g:gg,v:hxVal(gg,HX.ind),x:gg.length?agg(gg):null};})}));}
+  document.getElementById("hxNote").textContent=(HX.cmp?"Uma linha para cada "+(HX.cmp==="ret"?"retiro":"suplemento")+" marcado. ":HX.ind==="cons"?"Linha = consumo real; faixa = tolerância da meta. ":HX.ind==="pct"?"0% = exatamente na meta; faixa = tolerância. ":"")+
+    "Passe o dedo ou o mouse nos meses; toque num mês para ver o detalhe. Respeita os filtros de retiro, produto, período e categoria.";
+  HX.ctx={rowsH,meses,series};
+  if(!meses.length){el.innerHTML=`<div class="empty">Sem meses para mostrar.</div>`;return;}
+  el.innerHTML=hxSvg(meses,series);hxLigar(el);
+  if(HX.mes!=null&&!meses.some(m=>m[0]===HX.mes))HX.mes=null;hxDetalhe();
+}
+function hxSvg(meses,series){
+  const n=meses.length,cmp=!!HX.cmp,W=900,H=300,L=52,Rm=cmp?118:20,T=16,B=40;
+  const xs=i=>L+(n===1?(W-L-Rm)/2:i*(W-L-Rm)/(n-1));HX.geo={xs,n,W,H,L,Rm,T,B};
+  const geral=!cmp&&(HX.ind==="cons"||HX.ind==="pct");
+  const bandF=p=>{if(!p.x||p.x.lmin==null)return null;return HX.ind==="pct"?[p.x.lmin/p.x.meta-1,p.x.lmax/p.x.meta-1]:[p.x.lmin,p.x.lmax];};
+  const vals=series.flatMap(s=>s.pts.map(p=>p.v)).concat(geral?series[0].pts.flatMap(p=>bandF(p)||[]):[]).concat(geral&&HX.ind==="cons"?series[0].pts.map(p=>p.x&&p.x.meta):[]).filter(v=>v!=null&&isFinite(v));
+  let ymin=HX.ind==="pct"?Math.min(0,...vals):0,ymax=Math.max(...vals,HX.ind==="pct"?0.01:0.001);const pad=(ymax-ymin)*0.12||0.1;ymax+=pad;if(ymin<0)ymin-=pad;
+  const ys=v=>T+(H-T-B)*(1-(v-ymin)/(ymax-ymin));HX.geo.ys=ys;
+  const st=niceStep((ymax-ymin)/4),I=HX_IND[HX.ind];let g="";
+  const fy=v=>HX.ind==="pct"?pc(v):HX.ind==="cons"?nf(st<0.1?2:1).format(v):f0(v);
+  for(let v=Math.ceil(ymin/st)*st;v<=ymax;v+=st)g+=`<line class="axis" x1="${L}" x2="${W-Rm}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${L-6}" y="${ys(v)+4}" text-anchor="end">${fy(Math.abs(v)<1e-9?0:v)}</text>`;
+  if(HX.ind==="pct")g+=`<line x1="${L}" x2="${W-Rm}" y1="${ys(0)}" y2="${ys(0)}" stroke="var(--ok)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  const passo=Math.ceil(n/12);const lbl=meses.map(([k,gm],i)=>(i%passo&&i!==n-1)?"":`<text x="${xs(i)}" y="${H-B+18}" text-anchor="middle">${esc(gm[0].mes.slice(0,3)+"/"+String(gm[0].ano).slice(2))}</text>`).join("");
+  let band="",meta="";
+  if(geral){const idx=series[0].pts.map((p,i)=>[bandF(p),i]).filter(([b])=>b);
+    if(idx.length)band=`<path fill="var(--band)" d="M${idx.map(([b,i])=>`${xs(i)},${ys(b[1])}`).join("L")}L${idx.slice().reverse().map(([b,i])=>`${xs(i)},${ys(b[0])}`).join("L")}Z"/>`;
+    if(HX.ind==="cons"){const m=series[0].pts.map((p,i)=>p.x&&p.x.meta!=null?`${xs(i)},${ys(p.x.meta)}`:null).filter(Boolean);if(m.length)meta=`<path d="M${m.join("L")}" fill="none" stroke="var(--ok)" stroke-dasharray="5 4" stroke-width="1.5"/>`;}}
+  const sel=HX.mes!=null?meses.findIndex(m=>m[0]===HX.mes):-1;
+  const selR=sel>=0?`<rect x="${xs(sel)-Math.max(8,(W-L-Rm)/Math.max(1,n-1)/2)}" y="${T}" width="${2*Math.max(8,(W-L-Rm)/Math.max(1,n-1)/2)}" height="${H-T-B}" fill="var(--accent-soft)"/>`:"";
+  let lines="",dots="",ends=[];
+  for(const s of series){let d="",up=false;s.pts.forEach((p,i)=>{if(p.v==null){up=false;return;}d+=(up?"L":"M")+xs(i)+","+ys(p.v);up=true;});
+    lines+=`<path d="${d}" fill="none" stroke="${s.cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s.pts.forEach((p,i)=>{if(p.v==null)return;let c=s.cor;if(geral&&p.x){const k=stCls(p.x.status);if(k!=="none")c=`var(--${k})`;}
+      dots+=`<circle cx="${xs(i)}" cy="${ys(p.v)}" r="4" fill="${c}" stroke="var(--surface)" stroke-width="2"/>`;});
+    const li=s.pts.map(p=>p.v).findLastIndex?s.pts.map(p=>p.v).findLastIndex(v=>v!=null):(()=>{let j=-1;s.pts.forEach((p,i)=>{if(p.v!=null)j=i;});return j;})();
+    if(li>=0)ends.push({y:ys(s.pts[li].v),x:xs(li),s,v:s.pts[li].v});}
+  let endL="";
+  if(cmp){ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;
+    endL=ends.map(e=>`<text x="${W-Rm+8}" y="${e.y+4}" style="fill:var(--ink);font-weight:600">${esc(e.s.nome.length>13?e.s.nome.slice(0,12)+"…":e.s.nome)}</text>`).join("");}
+  else if(ends[0])endL=`<text x="${Math.min(ends[0].x,W-Rm-4)}" y="${ends[0].y-12}" text-anchor="end" style="fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:4px">${I.fmt(ends[0].v)}</text>`;
+  const leg=cmp?series.map(s=>`<span><i style="background:${s.cor}"></i>${esc(s.nome)}</span>`).join("")+`<span>${esc(I.u)}</span>`
+    :HX.ind==="cons"?`<span><i style="background:var(--accent)"></i>Consumo real (kg/cab/dia)</span><span><i style="background:var(--ok)"></i>Meta</span><span><i style="background:var(--band)"></i>Faixa de tolerância</span>`
+    :HX.ind==="pct"?`<span><i style="background:var(--accent)"></i>Consumo contra a meta</span><span><i style="background:var(--ok)"></i>0% = na meta</span><span><i style="background:var(--band)"></i>Faixa de tolerância</span>`:`<span><i style="background:var(--accent)"></i>${esc(I.u)}</span>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" tabindex="0" role="img" aria-label="${esc(I.tit)}. Use as setas para andar pelos meses e Enter para ver o detalhe.">${selR}${g}${band}${meta}${lines}${dots}${endL}${lbl}<line class="hx-cross" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/></svg><div class="hx-tt" hidden></div>
+  <div class="legend">${leg}</div>`;
+}
+function hxTip(i){const {meses,series}=HX.ctx,I=HX_IND[HX.ind];const [k,g]=meses[i];let h=`<b class="t">${esc(g[0].mes)}</b>`;
+  if(!HX.cmp){const x=agg(g);const L=(t,v)=>`<div class="l"><span></span><span>${t}</span><span>${v}</span></div>`;
+    h+=L("Consumo",f3(x.cons)+" kg")+L("Meta",f3(x.meta))+L("Contra a meta",x.cons!=null&&x.meta?HX_IND.pct.fmt(x.cons/x.meta-1):"–")+L("Animais",f0(animaisSup(g)))+L("Lotação",f2(txLotacao(g))+" UA/ha")+L("Sacos",f0(sum(g,r=>r.sacos)))+(x.status?`<div style="margin-top:4px">${pill(x.status)}</div>`:"");}
+  else h+=series.map(s=>({s,v:s.pts[i].v})).sort((a,b)=>(b.v??-Infinity)-(a.v??-Infinity)).map(({s,v})=>`<div class="l"><i style="background:${s.cor}"></i><span>${esc(s.nome)}</span><span>${v==null?"–":I.fmt(v)}</span></div>`).join("");
+  return h+`<small>Toque ou clique para ver o detalhe do mês</small>`;}
+function hxLigar(el){const svg=el.querySelector("svg"),tt=el.querySelector(".hx-tt"),cr=svg.querySelector(".hx-cross"),G=HX.geo;
+  const idxDe=cx=>{const r=svg.getBoundingClientRect(),x=(cx-r.left)*G.W/r.width;let i=G.n===1?0:Math.round((x-G.L)/((G.W-G.L-G.Rm)/(G.n-1)));return Math.max(0,Math.min(G.n-1,i));};
+  const mostra=i=>{HX.cur=i;const r=svg.getBoundingClientRect(),sx=r.width/G.W,px=G.xs(i);cr.setAttribute("x1",px);cr.setAttribute("x2",px);cr.setAttribute("visibility","visible");
+    tt.innerHTML=hxTip(i);tt.hidden=false;const w=tt.offsetWidth,lx=px*sx;tt.style.left=Math.max(0,Math.min(r.width-w,lx+(lx>r.width/2?-w-14:14)))+"px";tt.style.top=(G.T*sx)+"px";};
+  const esconde=()=>{tt.hidden=true;cr.setAttribute("visibility","hidden");};
+  svg.addEventListener("pointermove",e=>mostra(idxDe(e.clientX)));
+  svg.addEventListener("pointerdown",e=>mostra(idxDe(e.clientX)));
+  svg.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")esconde();});
+  svg.addEventListener("click",e=>hxAbrir(HX.ctx.meses[idxDe(e.clientX)][0]));
+  svg.addEventListener("blur",esconde);
+  svg.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();mostra(Math.max(0,Math.min(G.n-1,(HX.cur??G.n-1)+(e.key==="ArrowRight"?1:-1))));}
+    else if((e.key==="Enter"||e.key===" ")&&HX.cur!=null){e.preventDefault();hxAbrir(HX.ctx.meses[HX.cur][0]);}else if(e.key==="Escape"){esconde();if(HX.mes!=null){HX.mes=null;hxRender(HX.ctx.rowsH);}}});}
+function hxAbrir(k){HX.mes=HX.mes===k?null:k;if(HX.ctx)hxRender(HX.ctx.rowsH);}
+function hxDetalhe(){const box=document.getElementById("hxDet");if(HX.mes==null||!HX.ctx){box.hidden=true;box.innerHTML="";return;}
+  const m=HX.ctx.meses.find(x=>x[0]===HX.mes);if(!m){box.hidden=true;return;}const g=m[1],x=agg(g);
+  const st=(t,v)=>`<div><small>${t}</small><b>${v}</b></div>`;
+  const porRet=[...groupBy(g,r=>r.retiro)].map(([k,gg])=>Object.assign({nome:k},agg(gg))).filter(i=>i.cons!=null).sort((a,b)=>b.cons-a.cons);
+  const porSup=[...groupBy(g,hxSup)].map(([k,gg])=>Object.assign({nome:k},agg(gg))).filter(i=>i.cons!=null).sort((a,b)=>(a.nome===HX_SEM)-(b.nome===HX_SEM)||a.nome.localeCompare(b.nome,"pt-BR",{numeric:true}));
+  box.hidden=false;box.innerHTML=`<div class="hd"><h3 style="margin:0">Detalhe de ${esc(g[0].mes)} ${x.status?pill(x.status):""}</h3><div class="row" style="gap:8px"><button class="btn" id="hxFiltrar">Ver este mês na Visão geral</button><button class="btn" id="hxFechar" aria-label="Fechar detalhe">Fechar</button></div></div>
+    <div class="hx-st">${st("Consumo",f3(x.cons)+" <small>kg/cab/dia</small>")}${st("Meta",f3(x.meta))}${st("Contra a meta",x.cons!=null&&x.meta?HX_IND.pct.fmt(x.cons/x.meta-1):"–")}${st("Animais",f0(animaisSup(g)))}${st("Lotação",f2(txLotacao(g))+" <small>UA/ha</small>")}${st("Sacos",f0(sum(g,r=>r.sacos)))}${st("Tratos",f0(g.length))}</div>
+    <div class="grid g2" style="align-items:start"><div><h3>Consumo por retiro</h3>${porRet.length?bullets(porRet):vazio()}</div><div><h3>Consumo por suplemento</h3>${porSup.length?bullets(porSup):vazio()}</div></div>`;
+  document.getElementById("hxFechar").onclick=()=>{HX.mes=null;hxRender(HX.ctx.rowsH);};
+  document.getElementById("hxFiltrar").onclick=()=>{F.ano=String(g[0].ano);F.mes=g[0].mes;refreshFilters();render();location.hash="visao";};}
+for(const [id,k] of [["hxInd","ind"],["hxPer","per"],["hxCmp","cmp"]])
+  document.getElementById(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;HX[k]=b.dataset.v;document.getElementById("hxNote").textContent="";render();});
+
 function ligarCliques(id,fn){document.querySelectorAll(`#${id} [data-k]`).forEach(el=>{el.onclick=()=>fn(el.dataset.k);el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fn(el.dataset.k);}};});}
 
 function renderGraficos(rows,P){
@@ -1138,10 +1274,11 @@ function render(){
 
   // Tendência
   const serie=[...groupBy(rowsH,r=>r.mesKey)].sort((a,b)=>a[0]-b[0]).map(([k,g])=>{const x=agg(g);return Object.assign({label:g[0].mes,short:g[0].mes.slice(0,3)+"/"+String(g[0].ano).slice(2)},x);});
-  document.getElementById("line").innerHTML=lineChart(serie);
-  const porMes=[...groupBy(rowsH,r=>r.mesKey)].sort((a,b)=>a[0]-b[0]).map(([k,g])=>({lbl:g[0].mes.slice(0,3)+"/"+String(g[0].ano).slice(2),full:g[0].mes,an:animaisSup(g),lot:txLotacao(g)}));
-  document.getElementById("barAnim").innerHTML=barChart(porMes.map(m=>({l:m.lbl,full:m.full,v:m.an})),f0);
-  document.getElementById("barLot").innerHTML=barChart(porMes.map(m=>({l:m.lbl,full:m.full,v:m.lot})),f2);
+  hxRender(rowsH);
+  const porMes=hxCorte([...groupBy(rowsH,r=>r.mesKey)].sort((a,b)=>a[0]-b[0])).map(([k,g])=>({k,lbl:g[0].mes.slice(0,3)+"/"+String(g[0].ano).slice(2),full:g[0].mes,an:animaisSup(g),lot:txLotacao(g)}));
+  document.getElementById("barAnim").innerHTML=barChart(porMes.map(m=>({k:m.k,l:m.lbl,full:m.full,v:m.an})),f0);
+  document.getElementById("barLot").innerHTML=barChart(porMes.map(m=>({k:m.k,l:m.lbl,full:m.full,v:m.lot})),f2);
+  for(const id of ["barAnim","barLot"])ligarCliques(id,k=>{hxAbrir(+k);document.getElementById("hxCard").scrollIntoView({behavior:"smooth",block:"start"});});
   const anosY=[...new Set(rowsH.map(r=>r.ano))].sort();const byMA=groupBy(rowsH,r=>r.mesNum+"|"+r.ano);
   const yoyRows=[...new Set(rowsH.map(r=>r.mesNum))].sort((a,b)=>a-b).map(m=>{const o={mes:MESES[m-1]};for(const a of anosY){const g=byMA.get(m+"|"+a);o[a]=g?agg(g):null;}return o;});
   document.getElementById("yoy").innerHTML=table([{t:"Mês",f:r=>`<b>${r.mes}</b>`},...anosY.flatMap(a=>[{t:`${a} consumo`,n:1,f:r=>r[a]?f3(r[a].cons):"–"},{t:`${a} meta`,n:1,f:r=>r[a]?f3(r[a].meta):"–"},{t:`${a}`,f:r=>r[a]?pill(r[a].status):""}])],yoyRows);

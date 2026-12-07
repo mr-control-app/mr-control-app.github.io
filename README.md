@@ -83,6 +83,17 @@ a cada 3 dias sozinho. Para testar: **Actions → Manter ativo → Run workflow*
 
 ---
 
+## Navegação
+As abas ficam em 4 grupos (linha de cima); embaixo aparecem só as abas do grupo escolhido. Ao voltar a um grupo,
+abre a última aba usada nele. Os endereços das abas (#pastos, #fabrica…) continuam os mesmos.
+
+| Grupo | Abas |
+|---|---|
+| **Análises** | Visão geral, Relatório, Pastos, Capatazes, Histórico, Auditoria |
+| **Campo** | Lançamentos |
+| **Fábrica** | Fórmulas e batidas, Fábrica, Logística |
+| **Cadastros** | Retiros, Planilhas, Ajustes, Fazendas e Pessoas (técnico e administrador) |
+
 ## Aba Lançamentos
 Tela centralizada, pensada para a equipe de campo no celular. As planilhas são enviadas na aba **Planilhas**.
 1. **Retiro**: toque no botão do retiro (ou "+ Outro").

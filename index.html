@@ -84,7 +84,14 @@ header.top .btn.primary{background:var(--brand-sky);border-color:var(--brand-sky
 .field{display:flex;flex-direction:column;gap:2px;min-width:120px;flex:1 1 120px;max-width:200px}
 .field label{font-size:12px;color:var(--muted)}
 .field select,.field input{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
-nav.tabs{display:flex;gap:4px;overflow-x:auto;padding-top:14px}
+nav.cats{display:flex;gap:6px;overflow-x:auto;padding-top:12px;scrollbar-width:none}
+nav.cats button{border:1.5px solid var(--line);background:var(--surface);color:var(--muted);font:600 14px var(--body);padding:7px 16px;border-radius:999px;cursor:pointer;white-space:nowrap;min-height:36px}
+@media (hover:hover){nav.cats button:hover{color:var(--ink);border-color:var(--accent)}}
+@media (max-width:480px){nav.cats{gap:5px}nav.cats button{padding:6px 11px;font-size:13px;min-height:34px}}
+nav.cats button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+nav.cats button[hidden]{display:none}
+nav.tabs a:not(.na-cat){display:none}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;padding-top:8px}
 nav.tabs a{padding:8px 14px;border-radius:8px 8px 0 0;color:var(--muted);text-decoration:none;font-weight:500;white-space:nowrap;border-bottom:2px solid transparent}
 nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--surface)}
 main{padding:16px 0 48px}
@@ -277,22 +284,28 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
 
 <div class="wrap">
   <div id="msg" class="notice" role="status">Mostrando dados fictícios. Na aba <b>Planilhas</b>, clique em <b>Lançar planilhas</b> e selecione as "Folha Suplementação" (pode selecionar várias de uma vez, de meses e anos diferentes). Os arquivos são lidos só neste navegador.</div>
+  <nav class="cats" aria-label="Áreas do app">
+    <button type="button" data-cat="analises">Análises</button>
+    <button type="button" data-cat="campo">Campo</button>
+    <button type="button" data-cat="fabrica">Fábrica</button>
+    <button type="button" data-cat="cadastros">Cadastros</button>
+  </nav>
   <nav class="tabs" aria-label="Telas">
-    <a href="#visao">Visão geral</a>
-    <a href="#lancamentos">Lançamentos</a>
-    <a href="#relatorio">Relatório</a>
-    <a href="#pastos">Pastos</a>
-    <a href="#capatazes">Capatazes</a>
-    <a href="#tendencia">Histórico</a>
-    <a href="#logistica">Logística</a>
-    <a href="#auditoria">Auditoria</a>
-    <a href="#formulas">Fórmulas e batidas</a>
-    <a href="#fabrica">Fábrica</a>
-    <a href="#retiros">Retiros</a>
-    <a href="#planilhas">Planilhas</a>
-    <a href="#ajustes">Ajustes</a>
-    <a href="#fazendas" class="ger-only" hidden>Fazendas</a>
-    <a href="#pessoas" class="ger-only" hidden>Pessoas</a>
+    <a href="#visao" data-cat="analises">Visão geral</a>
+    <a href="#relatorio" data-cat="analises">Relatório</a>
+    <a href="#pastos" data-cat="analises">Pastos</a>
+    <a href="#capatazes" data-cat="analises">Capatazes</a>
+    <a href="#tendencia" data-cat="analises">Histórico</a>
+    <a href="#auditoria" data-cat="analises">Auditoria</a>
+    <a href="#lancamentos" data-cat="campo">Lançamentos</a>
+    <a href="#formulas" data-cat="fabrica">Fórmulas e batidas</a>
+    <a href="#fabrica" data-cat="fabrica">Fábrica</a>
+    <a href="#logistica" data-cat="fabrica">Logística</a>
+    <a href="#retiros" data-cat="cadastros">Retiros</a>
+    <a href="#planilhas" data-cat="cadastros">Planilhas</a>
+    <a href="#ajustes" data-cat="cadastros">Ajustes</a>
+    <a href="#fazendas" data-cat="cadastros" class="ger-only" hidden>Fazendas</a>
+    <a href="#pessoas" data-cat="cadastros" class="ger-only" hidden>Pessoas</a>
   </nav>
 </div>
 
@@ -1161,10 +1174,21 @@ function showPasto(k){
 /* ======================= NAVEGAÇÃO ======================= */
 const VIEWS=["visao","lancamentos","formulas","fabrica","retiros","relatorio","pastos","capatazes","tendencia","logistica","auditoria","planilhas","ajustes","fazendas","pessoas"];
 const SEM_FILTRO=["lancamentos","formulas","fabrica","retiros","planilhas","ajustes","fazendas","pessoas"];
+
+// ---------- abas agrupadas por categoria: o grupo da aba aberta fica marcado e só as abas dele aparecem ----------
+const catDe=v=>{const a=document.querySelector(`nav.tabs a[href="#${v}"]`);return a?a.dataset.cat:"analises";};
+function marcarCategoria(v){const cat=catDe(v);LS.set("ultima-aba:"+cat,v);
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.classList.toggle("na-cat",a.dataset.cat===cat));
+  document.querySelectorAll("nav.cats button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.cat===cat?"true":"false");
+    b.hidden=![...document.querySelectorAll(`nav.tabs a[data-cat="${b.dataset.cat}"]`)].some(a=>!a.hidden);});}   // grupo sem nenhuma aba visível some
+document.querySelectorAll("nav.cats button").forEach(b=>b.onclick=()=>{
+  const vis=[...document.querySelectorAll(`nav.tabs a[data-cat="${b.dataset.cat}"]`)].filter(a=>!a.hidden).map(a=>a.getAttribute("href").slice(1));
+  const ult=LS.get("ultima-aba:"+b.dataset.cat);location.hash=vis.includes(ult)?ult:vis[0];});
 function route(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"visao";
   if((v==="fazendas"||v==="pessoas")&&!(ONLINE&&USER&&USER.editor))v="visao";
   VIEWS.forEach(n=>document.getElementById("v-"+n).classList.toggle("on",n===v));
   document.querySelectorAll("nav.tabs a").forEach(a=>{if(a.getAttribute("href")==="#"+v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  marcarCategoria(v);
   document.querySelector(".filters").style.display=SEM_FILTRO.includes(v)?"none":"";
   if(v==="planilhas")renderPlanilhas();
   if(v==="lancamentos")renderLanc();
@@ -1232,6 +1256,7 @@ function aplicarPapel(){
   const ed=!ONLINE||(USER&&USER.editor);
   document.querySelectorAll(".adm-only").forEach(e=>e.hidden=!(USER&&USER.admin));
   document.querySelectorAll(".ger-only").forEach(e=>e.hidden=!(ONLINE&&USER&&USER.editor));   // Fazendas e Pessoas: administrador e técnico
+  marcarCategoria(VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"visao");
   document.querySelectorAll(".editor-only").forEach(e=>e.hidden=!(ONLINE&&USER&&USER.editor));
   $("#userBox").hidden=!ONLINE;$("#demo").hidden=ONLINE;
   $("#btnSenha").hidden=!(USER&&USER.pessoa);

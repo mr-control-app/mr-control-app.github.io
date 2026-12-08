@@ -220,6 +220,37 @@ table.cfg input.fm-n{width:90px}table.cfg select{padding:6px 8px;border:1px soli
 .cfg td input{width:100%;min-width:70px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .small{font-size:12px;color:var(--muted)}
+.cab-card .hb{gap:2px;font-size:12.5px}.cab-card .hb-l{grid-template-columns:minmax(90px,150px) 1fr 96px}.cab-card .hb-t{height:12px}.cab-card .hb-b{height:10px;top:1px}.cab-card .hb-v{font-size:12.5px}
+:root{--cp-dentro:#1B7F45;--cp-dentro-soft:#D3F0DD;--cp-acima:#7DBE92;--cp-acima-soft:#EAF6EE;--cp-acima-ink:#2F6B45;--cp-abaixo:#C62828;--cp-abaixo-soft:#FBE3E3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--cp-dentro:#2FA563;--cp-dentro-soft:#173A26;--cp-acima:#5E9C74;--cp-acima-soft:#1C2C22;--cp-acima-ink:#9FD3B1;--cp-abaixo:#E85B5B;--cp-abaixo-soft:#3A2020}}
+:root[data-theme="dark"]{--cp-dentro:#2FA563;--cp-dentro-soft:#173A26;--cp-acima:#5E9C74;--cp-acima-soft:#1C2C22;--cp-acima-ink:#9FD3B1;--cp-abaixo:#E85B5B;--cp-abaixo-soft:#3A2020}
+.cp-top{display:flex;flex-direction:column;gap:12px}
+.cp-leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--muted)}.cp-leg span{display:flex;align-items:center;gap:6px}
+.cp-b{display:inline-block;border-radius:999px;padding:3px 10px;font:700 12.5px var(--body);white-space:nowrap}
+.cp-dentro{background:var(--cp-dentro);color:#fff;box-shadow:0 0 0 3px var(--cp-dentro-soft)}
+.cp-acima{background:var(--cp-acima-soft);color:var(--cp-acima-ink);border:1px solid var(--cp-acima)}
+.cp-abaixo{background:var(--cp-abaixo-soft);color:var(--cp-abaixo);border:1px solid var(--cp-abaixo)}
+.cp-sem{background:var(--none-soft);color:var(--muted)}
+.cp-lista{display:flex;flex-direction:column;gap:16px}
+.cp-ret{padding:0;overflow:hidden}
+.cp-hd{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.cp-hd h3{font:700 22px/1.15 var(--display);margin:0}.cp-hd .small{display:block;margin-top:2px}
+.cp-placar{text-align:right}.cp-placar b{font:700 30px/1 var(--display);color:var(--cp-dentro);font-variant-numeric:tabular-nums}.cp-placar span{display:block;font-size:12.5px;color:var(--muted)}
+.cp-msg{padding:10px 18px;font-weight:600;font-size:14.5px}
+.cp-msg.bom{background:var(--cp-dentro-soft);color:var(--cp-dentro)}.cp-msg.med{background:var(--cp-acima-soft);color:var(--cp-acima-ink)}.cp-msg.ruim{background:var(--cp-abaixo-soft);color:var(--cp-abaixo)}
+.cp-res{display:flex;flex-wrap:wrap;gap:8px 26px;padding:12px 18px;border-bottom:1px solid var(--line)}.cp-res div{display:flex;flex-direction:column}.cp-res small{color:var(--muted);font-size:12px}.cp-res b{font:600 18px var(--display);font-variant-numeric:tabular-nums}
+table.cp-t{width:100%;border-collapse:collapse;font-size:14.5px}
+.cp-t th{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600}
+.cp-t td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}.cp-t .n{text-align:right;font-variant-numeric:tabular-nums}
+.cp-t td.pa{font-weight:700;font-size:15.5px}
+.cp-t tr.l-dentro td:first-child{box-shadow:inset 5px 0 0 var(--cp-dentro)}.cp-t tr.l-acima td:first-child{box-shadow:inset 5px 0 0 var(--cp-acima)}.cp-t tr.l-abaixo td:first-child{box-shadow:inset 5px 0 0 var(--cp-abaixo)}
+.cp-t tr.l-dentro{background:color-mix(in srgb,var(--cp-dentro-soft) 45%,transparent)}
+.cp-at{display:grid;grid-template-columns:minmax(80px,1fr) 46px;gap:8px;align-items:center;min-width:150px}
+.cp-tr{position:relative;height:12px;background:var(--none-soft);border-radius:6px}
+.cp-tr .bd{position:absolute;top:0;bottom:0;background:var(--cp-dentro-soft)}.cp-tr .ref{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55}
+.cp-tr .fl{position:absolute;left:0;top:2px;height:8px;border-radius:0 4px 4px 0}
+.cp-at .pc{font:700 14px var(--body);text-align:right;font-variant-numeric:tabular-nums}.cp-mpc{display:none}
+@media (max-width:600px){.cp-t .sup,.cp-t .mt,.cp-t .at,.cp-lg{display:none}.cp-mpc{display:inline}.cp-t th,.cp-t td{padding:8px 6px}.cp-t td.pa{font-size:14.5px;word-break:break-word}.cp-hd h3{font-size:19px}.cp-placar b{font-size:24px}.cp-b{padding:3px 7px;font-size:11.5px}}
 .cap{border-left:5px solid var(--line)}.cap.high{border-left-color:var(--high)}.cap.low{border-left-color:var(--low)}.cap.stale{border-left-color:var(--accent)}
 .cap .big{font:600 22px/1.2 var(--display)}.cap ul{margin:0;padding-left:18px;font-size:15px}
 .cap li{margin:4px 0}
@@ -359,7 +390,7 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
       <div class="card"><h2>Consumo por retiro</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="bullets"></div></div>
       <div class="card"><h2>Consumo por suplemento</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="gSupl"></div></div>
     </div>
-    <div class="card"><h2>Cabeças por retiro (mapa de gado)</h2><p class="note" id="gMapaNota">Animais do cabeçalho da planilha, no último mês de cada retiro.</p><div id="gMapa"></div></div>
+    <div class="card cab-card"><h2>Cabeças por retiro (mapa de gado)</h2><p class="note" id="gMapaNota">Animais do cabeçalho da planilha, no último mês de cada retiro.</p><div id="gMapa"></div></div>
   </section>
 
   <!-- RELATÓRIO -->
@@ -377,7 +408,6 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
     <div class="card"><h2>Relatório por retiro e produto</h2>
       <p class="note">Animais = média de cabeças no período. Peso médio ponderado pelo número de animais de cada linha da planilha. Lotação em UA/ha pelo mapa de gado do último mês do retiro.</p>
       <div class="scroll" id="tRel"></div></div>
-    <div class="card"><h2>Por categoria</h2><div class="scroll" id="tCat"></div></div>
   </section>
 
   <!-- PASTOS -->
@@ -432,9 +462,14 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
 
   <!-- CAPATAZES -->
   <section class="view" id="v-capatazes">
-    <div class="card cap-head"><div class="row" style="justify-content:space-between"><h2 id="capTit">Pastos que pedem atenção</h2><span class="small" id="capRef"></span></div>
-      <p class="note">Mês de referência: o mês filtrado ou, sem filtro, o último mês com dados. Dias sem trato contados até a data mais recente lançada no retiro.</p></div>
-    <div class="grid g3" id="capCards"></div>
+    <div class="card cp-top">
+      <div class="row" style="justify-content:space-between;gap:10px"><h2 style="margin:0">Resultado do mês para os capatazes <span class="small" id="capRef"></span></h2>
+        <div class="row" style="gap:8px"><button class="btn" id="cpImprimir">Imprimir / PDF</button><button class="btn primary" id="cpEnviar">Enviar (WhatsApp)</button></div></div>
+      <div class="chips" id="cpRets" role="group" aria-label="Retiro"></div>
+      <div class="cp-leg"><span><b class="cp-b cp-dentro">✓ Na meta</b> consumo dentro da faixa: o objetivo</span><span><b class="cp-b cp-acima">Acima da meta</b> comeu mais que a meta</span><span><b class="cp-b cp-abaixo">Abaixo da meta</b> precisa de atenção</span></div>
+      <p class="note">Mês de referência: o mês filtrado ou, sem filtro, o último mês com consumo calculado. Cabeças do pasto = último trato do mês; cabeças do retiro = mapa de gado.</p>
+    </div>
+    <div id="cpLista" class="cp-lista"></div>
   </section>
 
   <!-- LOGÍSTICA -->
@@ -1025,6 +1060,62 @@ function donut(counts){
 const vazio=t=>`<div class="empty">${t||"Sem dados com estes filtros."}</div>`;
 const legSt=(ls)=>`<div class="legend g-leg">${ls.map(([c,t])=>`<span><i style="background:var(--${c})"></i>${t}</span>`).join("")}</div>`;
 // barras horizontais: uma medida. Cor única (accent) ou cor de situação quando a cor significa situação.
+/* ======================= CAPATAZES: resultado do mês ======================= */
+let CP_SEL=null,CP_DADOS=[];
+const CP_ST={Dentro:["dentro","✓ Na meta","✅",'✓ Na meta'],Acima:["acima","Acima da meta","🟢",'Acima<span class="cp-lg"> da meta</span>'],Abaixo:["abaixo","Abaixo da meta","🔴",'Abaixo<span class="cp-lg"> da meta</span>']};
+function nomeFazenda(){const f=(typeof FAZS!=="undefined"&&FAZS||[]).find(x=>x.id===FAZ);return f&&f.nome||($("#srcLabel")||{}).textContent||"";}
+function cpMensagem(d,aval){if(!aval)return null;const r=d/aval;
+  return r>=0.75?["bom","Ótimo mês! A maior parte dos pastos ficou na meta. Parabéns pelo trabalho! 👏"]:r>=0.5?["med","Bom caminho: metade ou mais dos pastos na meta. Dá para melhorar os que ficaram fora."]:["ruim","Mês de atenção: a maioria dos pastos ficou fora da meta. Vamos ajustar o fornecimento."];}
+function cpDados(capRows,refKey){const mes=capRows.filter(r=>r.mesKey===refKey),out=[];
+  for(const [ret,g] of [...groupBy(mes,r=>r.retiro)].sort((a,b)=>natural(a[0],b[0]))){
+    const ps=pastosAgg(g).map(p=>{const ult=Math.max(...p.rows.map(r=>r.data.getTime()));
+      const cab=Math.max(0,...p.rows.filter(r=>r.data.getTime()===ult).map(r=>r.qtd||0));const sup=p.rows[p.rows.length-1].tipo||"";
+      return {pasto:p.pasto,cab,sup,meta:p.meta,cons:p.cons,lmin:p.lmin,lmax:p.lmax,st:p.status,at:p.cons!=null&&p.meta?p.cons/p.meta:null};})
+      .sort((a,b)=>natural(String(a.pasto),String(b.pasto)));
+    const x=agg(g),aval=ps.filter(p=>CP_ST[p.st]).length,d=ps.filter(p=>p.st==="Dentro").length;
+    const mp=mapaRetiros(g)[0],cabR=mp&&mp.tot?mp.tot:null;
+    out.push({ret,mes:g[0].mes,ps,aval,d,ac:ps.filter(p=>p.st==="Acima").length,ab:ps.filter(p=>p.st==="Abaixo").length,cons:x.cons,meta:x.meta,st:x.status,cabR,cabT:ps.reduce((a,p)=>a+p.cab,0)});}
+  return out;}
+function cpBadge(st,at){const c=CP_ST[st];return c?`<b class="cp-b cp-${c[0]}">${c[3]}${at!=null?`<span class="cp-mpc"> · ${pc(at)}</span>`:""}</b>`:`<b class="cp-b cp-sem">Sem avaliação</b>`;}
+function cpAting(p){if(p.at==null)return `<span class="small">–</span>`;const c=CP_ST[p.st],mx=Math.max(1.5,p.at*1.05),X=v=>Math.min(100,v/mx*100).toFixed(1)+"%";
+  const bd=p.lmin!=null&&p.meta?`<i class="bd" style="left:${X(p.lmin/p.meta)};width:calc(${X(p.lmax/p.meta)} - ${X(p.lmin/p.meta)})"></i>`:"";
+  return `<div class="cp-at" title="Consumo ${f3(p.cons)} ÷ meta ${f3(p.meta)} = ${pc(p.at)} da meta"><span class="cp-tr">${bd}<i class="fl" style="width:${X(p.at)};background:var(--cp-${c?c[0]:"acima"})"></i><i class="ref" style="left:${X(1)}"></i></span><span class="pc">${pc(p.at)}</span></div>`;}
+function cpCartao(R,imp){const m=cpMensagem(R.d,R.aval);
+  return `<div class="card cp-ret" data-cpret="${esc(R.ret)}"><div class="cp-hd"><div><h3>${esc(R.ret)}</h3><span class="small">${esc(nomeFazenda())} · ${esc(R.mes)}</span></div>
+    <div class="cp-placar"><b>${R.d} de ${R.aval}</b><span>pastos na meta</span></div></div>
+    ${m?`<div class="cp-msg ${m[0]}">${m[1]}</div>`:""}
+    <div class="cp-res"><div><small>Cabeças no retiro</small><b>${f0(R.cabR??R.cabT)}</b></div><div><small>Consumo do retiro</small><b>${f3(R.cons)} <small>kg/cab/dia</small></b></div><div><small>Meta</small><b>${f3(R.meta)}</b></div>
+      <div><small>Atingimento</small><b>${R.cons!=null&&R.meta?pc(R.cons/R.meta):"–"}</b></div><div><small>Na meta / acima / abaixo</small><b>${R.d} / ${R.ac} / ${R.ab}</b></div></div>
+    <div class="scroll"><table class="cp-t"><thead><tr><th>Pasto</th><th class="n">Cabeças</th><th class="sup">Suplemento</th><th class="n mt">Meta</th><th class="n">Consumo</th><th class="at">Atingimento da meta</th><th>Situação</th></tr></thead><tbody>
+    ${R.ps.map(p=>`<tr class="l-${CP_ST[p.st]?CP_ST[p.st][0]:"sem"}"><td class="pa">${esc(p.pasto)}</td><td class="n">${f0(p.cab)}</td><td class="sup">${esc(p.sup)}</td><td class="n mt">${f3(p.meta)}</td><td class="n"><b>${f3(p.cons)}</b></td><td class="at">${cpAting(p)}</td><td>${cpBadge(p.st,p.at)}</td></tr>`).join("")}
+    </tbody></table></div></div>`;}
+function cpRender(capRows,refKey,refMes){
+  CP_DADOS=cpDados(capRows,refKey);const rets=CP_DADOS.map(r=>r.ret);
+  if(CP_SEL==null){const lib=retirosLiberados();CP_SEL=lib&&lib.length?(rets.find(r=>lib.includes(up(r)))||""):"";}
+  if(CP_SEL&&!rets.includes(CP_SEL))CP_SEL="";
+  $("#cpRets").innerHTML=`<button type="button" class="chip" data-r="" aria-pressed="${!CP_SEL}">Todos os retiros</button>`+rets.map(r=>`<button type="button" class="chip" data-r="${esc(r)}" aria-pressed="${r===CP_SEL}">${esc(r)}</button>`).join("");
+  const sel=CP_DADOS.filter(r=>!CP_SEL||r.ret===CP_SEL);
+  $("#cpLista").innerHTML=sel.length?sel.map(R=>cpCartao(R)).join(""):`<div class="card"><div class="empty">Sem tratos no mês de referência.</div></div>`;}
+document.getElementById("cpRets").addEventListener("click",e=>{const b=e.target.closest("button[data-r]");if(!b)return;CP_SEL=b.dataset.r;render();});
+function cpSelecionados(){return CP_DADOS.filter(r=>!CP_SEL||r.ret===CP_SEL);}
+document.getElementById("cpImprimir").onclick=()=>{const sel=cpSelecionados();if(!sel.length){toast("Nada para imprimir.");return;}
+  const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
+  const html=`<!DOCTYPE html><html lang="pt-BR" data-theme="light"><head><meta charset="utf-8"><title>Resultado ${esc(sel.length===1?sel[0].ret:"retiros")} ${esc(sel[0].mes)}</title><style>${css}
+    body{background:#fff;padding:0;margin:0}.cp-ret{break-inside:avoid;page-break-after:always;border:1px solid #ccc;box-shadow:none;margin:0 0 12px}.cp-ret:last-child{page-break-after:auto}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:12mm}.cp-t .sup,.cp-t .mt,.cp-t .at{display:table-cell!important}.cp-lg{display:inline!important}.cp-mpc{display:none!important}</style></head>
+    <body><div class="cp-lista">${sel.map(R=>cpCartao(R,true)).join("")}</div><p style="font:11px sans-serif;color:#777;margin-top:8px">Mr. Control · ${esc(nomeFazenda())}</p></body></html>`;
+  const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
+  fr.contentDocument.open();fr.contentDocument.write(html);fr.contentDocument.close();
+  setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(err){toast("Não consegui abrir a impressão.");}setTimeout(()=>fr.remove(),60000);},200);};
+function cpTexto(R){const m=cpMensagem(R.d,R.aval);
+  return [`*${R.ret}* · ${R.mes}`,nomeFazenda()?`_${nomeFazenda()}_`:"",``,`✅ *${R.d} de ${R.aval} pastos na meta*`,
+    `Cabeças: ${f0(R.cabR??R.cabT)} · Consumo ${f3(R.cons)} kg/cab/dia · Meta ${f3(R.meta)}${R.cons!=null&&R.meta?` (${pc(R.cons/R.meta)})`:""}`,m?m[1]:"",``,
+    ...R.ps.map(p=>`${CP_ST[p.st]?CP_ST[p.st][2]:"⚪"} Pasto ${p.pasto}: ${f0(p.cab)} cab · meta ${f3(p.meta)} · consumo ${f3(p.cons)}${p.at!=null?` (${pc(p.at)})`:""} · ${CP_ST[p.st]?CP_ST[p.st][1].replace("✓ ",""):"sem avaliação"}`),
+    ``,`✅ na meta · 🟢 acima da meta · 🔴 abaixo da meta`].filter((l,i,a)=>l!==""||a[i-1]!=="").join("\n");}
+document.getElementById("cpEnviar").onclick=async()=>{const sel=cpSelecionados();if(!sel.length){toast("Nada para enviar.");return;}
+  const txt=sel.map(cpTexto).join("\n\n———\n\n");
+  if(navigator.share){try{await navigator.share({text:txt});return;}catch(e){if(e&&e.name==="AbortError")return;}}
+  try{await navigator.clipboard.writeText(txt);toast("Texto copiado: cole na conversa do WhatsApp.");}catch(e){window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank","noopener");}};
 /* ===== mapa de gado: distribuição dos animais por suplemento ===== */
 // cor fixa por suplemento: a posição dele em Ajustes (1º = cor 1 …), até 7; os demais ficam em cinza
 function corProd(k){const i=(CFG.produtos||[]).findIndex(p=>p.chave===k);return i>=0&&i<7?`var(--p${i+1})`:"var(--p0)";}
@@ -1050,7 +1141,7 @@ function cabecasRetiro(rows,sel){const k=sel?chaveMapa(sel):null;
   const R=mapaRetiros(rows).map(r=>({l:r.ret,v:k?(r.por.get(k)||0):r.tot,mes:r.mes})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v);
   if(!R.length)return vazio("Nenhuma planilha com o mapa de gado no cabeçalho nestes filtros.");
   const T=R.reduce((a,r)=>a+r.v,0);
-  return hbars(R.map(r=>({l:r.l,v:r.v,sub:pc(r.v/T),tip:`${r.l}: ${f0(r.v)} cabeças (${pc(r.v/T)} do total) · mapa de ${r.mes}`})),{fmt:f0})+
+  return hbars(R.map(r=>({l:r.l,v:r.v,tip:`${r.l}: ${f0(r.v)} cabeças (${pc(r.v/T)} do total) · mapa de ${r.mes}`})),{fmt:v=>`${f0(v)} <span class="small">${pc(v/T)}</span>`})+
     `<p class="small" style="margin-top:10px;text-align:right">Total: <b>${f0(T)}</b> cabeças em ${R.length} retiro${R.length>1?"s":""}</p>`;}
 function animaisRetiro(rowsMapa,rowsSup,sel){
   const M=new Map(mapaRetiros(rowsMapa).map(r=>[r.ret,r])),S=new Map([...groupBy(rowsSup,r=>r.retiro)].map(([k,g])=>[k,animaisSup(g)]));
@@ -1295,31 +1386,15 @@ function render(){
   let th=table(relCols,rel);
   document.getElementById("tRel").innerHTML=th;
   document.querySelectorAll("#tRel tbody tr").forEach((tr,i)=>{if(rel[i].grp)tr.classList.add("grp");else tr.firstElementChild.classList.add("ind");});
-  document.getElementById("tCat").innerHTML=table(relCols.filter(c=>c.t!=="Lotação UA/ha").map(c=>c.t==="Retiro / produto"?{t:"Categoria",f:r=>esc(r.nome)}:c),
-    [...groupBy(rows,r=>r.catP||"(sem categoria)")].sort((a,b)=>a[0].localeCompare(b[0])).map(([c,g])=>linhaRel(c,g,false)));
 
   // Capatazes
   const capRows=filtered({ignoreMes:true});
-  const refKey=F.mes?(capRows.find(r=>r.mes===F.mes)||{}).mesKey:Math.max(-Infinity,...capRows.map(r=>r.mesKey));
+  // sem filtro de mês: o último mês que já tem consumo avaliado (um mês só com lançamentos avulsos ainda não tem resultado)
+  const mesesAval=[...groupBy(capRows,r=>r.mesKey)].filter(([,g])=>pastosAgg(g).some(p=>p.status)).map(([k])=>k);
+  const refKey=F.mes?(capRows.find(r=>r.mes===F.mes)||{}).mesKey:Math.max(-Infinity,...(mesesAval.length?mesesAval:capRows.map(r=>r.mesKey)));
   const refMes=(capRows.find(r=>r.mesKey===refKey)||{}).mes;
   document.getElementById("capRef").textContent=refMes?`Referência: ${refMes}`:"";
-  const cards=[];
-  for(const [ret,g] of [...groupBy(capRows.filter(r=>r.mesKey===refKey),r=>r.retiro)].sort((a,b)=>a[0].localeCompare(b[0]))){
-    const ultRet=Math.max(...capRows.filter(r=>r.retiro===ret).map(r=>r.data.getTime()));
-    const itens=[];
-    for(const p of pastosAgg(g)){
-      const ult=Math.max(...p.rows.map(r=>r.data.getTime()));const semTrato=Math.round((ultRet-ult)/DAY);
-      const q=Math.max(0,...p.rows.filter(r=>r.data.getTime()===ult).map(r=>r.qtd||0));const tipo=p.rows[p.rows.length-1].tipo||"";
-      if(p.status==="Acima")itens.push({o:0,cls:"high",t:`Pasto ${p.pasto}: consumo ${f3(p.cons)} kg, acima da meta ${f3(p.meta)}`,a:"Revisar a quantidade fornecida e conferir desperdício no cocho.",q,tipo});
-      else if(p.status==="Abaixo")itens.push({o:1,cls:"low",t:`Pasto ${p.pasto}: consumo ${f3(p.cons)} kg, abaixo da meta ${f3(p.meta)}`,a:"Conferir se o cocho ficou vazio, molhado ou sem acesso.",q,tipo});
-      if(semTrato>=10)itens.push({o:2,cls:"stale",t:`Pasto ${p.pasto}: ${semTrato} dias sem trato lançado`,a:"Confirmar se o lote saiu do pasto ou se faltou lançar.",q,tipo});
-    }
-    if(!itens.length)continue;itens.sort((a,b)=>a.o-b.o);
-    const pior=itens[0].cls;
-    cards.push(`<div class="card cap ${pior}"><div class="big">${esc(ret)}</div><div class="small">${itens.filter(i=>i.o<2).length} fora da meta · ${itens.filter(i=>i.o===2).length} sem trato recente</div>
-      <ul>${itens.map(i=>`<li><span class="pill p-${i.cls==="stale"?"none":i.cls}">${i.cls==="high"?"Acima":i.cls==="low"?"Abaixo":"Sem trato"}</span> <b>${esc(i.t)}</b><br><span class="small">${f0(i.q)} cab · ${esc(i.tipo)} · ${esc(i.a)}</span></li>`).join("")}</ul></div>`);
-  }
-  document.getElementById("capCards").innerHTML=cards.join("")||`<div class="card"><div class="empty">Nenhum pasto fora da meta ou sem trato recente neste mês.</div></div>`;
+  cpRender(capRows,refKey,refMes);
 
   // Pastos: mapa de calor (ignora filtro de mês para mostrar a série)
   const rowsH=filtered({ignoreMes:true});

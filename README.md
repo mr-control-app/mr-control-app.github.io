@@ -109,6 +109,16 @@ a cada 3 dias sozinho. Para testar: **Actions → Manter ativo → Run workflow*
   - **Tocar num mês** (no gráfico ou nas barras de animais e lotação) abre o detalhe daquele mês: números do mês e
     consumo por retiro e por suplemento. O botão "Ver este mês na Visão geral" aplica o filtro do mês.
 
+## Aba Capatazes (resultado do mês)
+- Um quadro por retiro, para enviar ao capataz: pastos na meta (placar), mensagem do mês, cabeças do retiro (mapa de
+  gado), consumo, meta e atingimento; e a tabela por pasto: **cabeças** (último trato do mês), suplemento, **meta**,
+  **consumo**, **atingimento** (consumo ÷ meta, com barra e faixa de tolerância) e situação.
+- Cores: **na meta = verde forte** (etiqueta cheia com ✓, a que se quer alcançar); **acima da meta = verde claro**;
+  **abaixo da meta = vermelho**.
+- Mês: o filtrado ou, sem filtro, o último mês com consumo calculado. Escolha um retiro (o capataz já abre no dele).
+- **Imprimir / PDF** (um retiro por página) e **Enviar (WhatsApp)**: texto pronto com ✅ 🟢 🔴 por pasto (compartilha
+  no celular; no computador, copia para colar na conversa).
+
 ## Navegação
 As abas ficam em 4 grupos (linha de cima); embaixo aparecem só as abas do grupo escolhido. Ao voltar a um grupo,
 abre a última aba usada nele. Os endereços das abas (#pastos, #fabrica…) continuam os mesmos.

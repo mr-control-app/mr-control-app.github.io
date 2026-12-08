@@ -162,6 +162,17 @@ svg .axis{stroke:var(--line)}
 .hb-ref{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
 .hb-v{text-align:right;white-space:nowrap}.hb-v small{display:block;color:var(--muted);font-size:11px}
 .st-t{display:flex;gap:2px;height:22px}
+:root{--p1:#257de0;--p2:#f47230;--p3:#00b894;--p4:#f2a600;--p5:#ee7fac;--p6:#008a17;--p7:#6a4ce2;--p0:#9aa3a0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--p1:#338ced;--p2:#e76624;--p3:#00a888;--p4:#d28e05;--p5:#e24d8b;--p6:#0aac23;--p7:#9887ef;--p0:#6d7772}}
+:root[data-theme="dark"]{--p1:#338ced;--p2:#e76624;--p3:#00a888;--p4:#d28e05;--p5:#e24d8b;--p6:#0aac23;--p7:#9887ef;--p0:#6d7772}
+.md-bar{display:flex;gap:2px;height:30px;margin:4px 0 14px}
+.md-bar i{display:grid;place-items:center;height:100%;min-width:3px;font:600 12px var(--body);font-style:normal;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.45)}
+.md-bar i:first-child{border-radius:4px 0 0 4px}.md-bar i:last-child{border-radius:0 4px 4px 0}.md-bar i:only-child{border-radius:4px}
+.md-tab{width:100%;border-collapse:collapse;font-size:14px}.md-tab td{padding:6px 8px;border-top:1px solid var(--line)}.md-tab td.n{text-align:right;font-variant-numeric:tabular-nums}
+.md-tab i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}.md-tab tr.tot td{font-weight:700}
+.md-off{opacity:.35}
+.sg{position:absolute;left:0;top:1px;height:14px;display:flex;gap:2px}.sg i{height:100%;min-width:2px}.sg i:last-child{border-radius:0 4px 4px 0}
+.hb-ref.sup{width:3px;background:var(--ink);border-radius:2px;top:-4px;bottom:-4px;margin-left:-1px;box-shadow:0 0 0 2px var(--surface)}
 .st-s{display:grid;place-items:center;height:100%;font-style:normal;color:var(--surface);font-size:11px;min-width:2px}
 .st-s:first-child{border-radius:4px 0 0 4px}.st-s:last-child{border-radius:0 4px 4px 0}.st-s:only-child{border-radius:4px}
 .sp-t{height:24px;border-bottom:1px solid var(--line)}
@@ -348,12 +359,13 @@ details.mes{border-bottom:1px solid var(--line);padding:6px 0}details.mes summar
       <div class="card"><h2>Consumo por retiro</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="bullets"></div></div>
       <div class="card"><h2>Consumo por suplemento</h2><p class="note">Barra = consumo real (kg/cab/dia). Faixa verde = tolerância da meta; traço = meta.</p><div id="gSupl"></div></div>
     </div>
+    <div class="card"><h2>Distribuição dos animais (mapa de gado)</h2><p class="note">Animais do cabeçalho da planilha, no último mês de cada retiro, por suplemento.</p><div id="gMapa"></div></div>
   </section>
 
   <!-- RELATÓRIO -->
   <section class="view" id="v-relatorio">
     <div class="grid g2" style="align-items:start">
-      <div class="card"><h2>Animais suplementados por retiro</h2><p class="note">Média de cabeças no período filtrado.</p><div id="gRelAn"></div></div>
+      <div class="card"><h2>Animais por retiro</h2><p class="note">Barra = animais do mapa de gado (último mês de cada retiro), dividida por suplemento. Traço preto = animais suplementados (média de cabeças nos tratos do período filtrado).</p><div id="gRelAn"></div></div>
       <div class="card"><h2>Situação dos pastos, por retiro</h2><p class="note">Proporção dos pastos avaliados em cada situação. O número à direita é o total de pastos avaliados.</p><div id="gRelSt"></div></div>
     </div>
     <div class="grid g2" style="align-items:start">
@@ -1013,6 +1025,39 @@ function donut(counts){
 const vazio=t=>`<div class="empty">${t||"Sem dados com estes filtros."}</div>`;
 const legSt=(ls)=>`<div class="legend g-leg">${ls.map(([c,t])=>`<span><i style="background:var(--${c})"></i>${t}</span>`).join("")}</div>`;
 // barras horizontais: uma medida. Cor única (accent) ou cor de situação quando a cor significa situação.
+/* ===== mapa de gado: distribuição dos animais por suplemento ===== */
+// cor fixa por suplemento: a posição dele em Ajustes (1º = cor 1 …), até 7; os demais ficam em cinza
+function corProd(k){const i=(CFG.produtos||[]).findIndex(p=>p.chave===k);return i>=0&&i<7?`var(--p${i+1})`:"var(--p0)";}
+function chaveMapa(k){const p=produtoDe(up(k));return p?p.chave:up(k);}
+function mapaRetiros(rows){const out=[];
+  for(const [ret,g] of groupBy(rows,r=>r.retiro)){const cm=g.filter(r=>r.mapa>0);if(!cm.length){out.push({ret,tot:0,por:new Map()});continue;}
+    const ult=Math.max(...cm.map(r=>r.mesKey)),r0=cm.find(r=>r.mesKey===ult&&r.animProd)||cm.find(r=>r.mesKey===ult),por=new Map();
+    for(const [k,v] of Object.entries(r0.animProd||{}))if(v>0){const c=chaveMapa(k);por.set(c,(por.get(c)||0)+v);}
+    out.push({ret,mes:r0.mes,tot:[...por.values()].reduce((a,b)=>a+b,0),por});}
+  return out;}
+function ordemProd(ks){const L=(CFG.produtos||[]).map(p=>p.chave);return [...ks].sort((a,b)=>{const i=L.indexOf(a),j=L.indexOf(b);return (i<0)-(j<0)||i-j||natural(a,b);});}
+function mapaDist(rows,sel){
+  const R=mapaRetiros(rows).filter(r=>r.tot>0);if(!R.length)return vazio("Nenhuma planilha com o mapa de gado no cabeçalho nestes filtros.");
+  const tot=new Map(),nr=new Map();for(const r of R)for(const [k,v] of r.por){tot.set(k,(tot.get(k)||0)+v);nr.set(k,(nr.get(k)||0)+1);}
+  const T=[...tot.values()].reduce((a,b)=>a+b,0),ks=ordemProd(tot.keys()),selK=sel?chaveMapa(sel):null,off=k=>selK&&k!==selK?' class="md-off"':"";
+  const bar=`<div class="md-bar" role="img" aria-label="Distribuição de ${f0(T)} animais por suplemento">`+ks.map(k=>{const w=tot.get(k)/T*100;
+    return `<i${off(k)} style="width:${w}%;background:${corProd(k)}" title="${esc(k)}: ${f0(tot.get(k))} animais (${pc(tot.get(k)/T)})">${w>=9?esc(k)+" · "+Math.round(w)+"%":""}</i>`;}).join("")+`</div>`;
+  const tab=`<div class="scroll"><table class="md-tab"><tbody>`+ks.map(k=>{const rs=R.filter(r=>r.por.has(k)).map(r=>r.ret);
+    return `<tr${off(k)}><td><i style="background:${corProd(k)}"></i><b>${esc(k)}</b></td><td class="n">${f0(tot.get(k))}</td><td class="n">${pc(tot.get(k)/T)}</td><td class="small" title="${esc(rs.join(", "))}">${rs.length} retiro${rs.length>1?"s":""}: ${esc(rs.slice(0,4).join(", "))}${rs.length>4?"…":""}</td></tr>`;}).join("")+
+    `<tr class="tot"><td>Total</td><td class="n">${f0(T)}</td><td class="n">100%</td><td class="small">${R.length} retiros</td></tr></tbody></table></div>`;
+  return bar+tab;}
+function animaisRetiro(rowsMapa,rowsSup,sel){
+  const M=new Map(mapaRetiros(rowsMapa).map(r=>[r.ret,r])),S=new Map([...groupBy(rowsSup,r=>r.retiro)].map(([k,g])=>[k,animaisSup(g)]));
+  const rets=[...new Set([...M.keys(),...S.keys()])].map(ret=>({ret,m:M.get(ret)||{tot:0,por:new Map()},s:S.get(ret)??null})).filter(x=>x.m.tot>0||x.s>0)
+    .sort((a,b)=>b.m.tot-a.m.tot||(b.s||0)-(a.s||0));
+  if(!rets.length)return vazio();
+  const mx=Math.max(...rets.map(x=>Math.max(x.m.tot,x.s||0)))*1.04||1,X=v=>(v/mx*100).toFixed(2)+"%",selK=sel?chaveMapa(sel):null,ks=new Set();
+  const h=`<div class="hb">`+rets.map(({ret,m,s})=>{const segs=ordemProd(m.por.keys()).map(k=>{ks.add(k);return `<i${selK&&k!==selK?' class="md-off"':""} style="flex:${m.por.get(k)} 1 0;background:${corProd(k)}" title="${esc(ret)} · ${esc(k)}: ${f0(m.por.get(k))} animais (mapa de gado${m.mes?", "+esc(m.mes):""})"></i>`;}).join("");
+    return `<div class="hb-l" title="${esc(ret)}: ${m.tot?f0(m.tot)+" no mapa de gado"+(m.mes?" ("+m.mes+")":""):"sem mapa de gado"}${s!=null?" · "+f0(s)+" suplementados (média nos tratos)":""}"><span class="hb-n">${esc(ret)}</span>
+      <span class="hb-t">${m.tot?`<span class="sg" style="width:${X(m.tot)}">${segs}</span>`:""}${s!=null?`<i class="hb-ref sup" style="left:${X(s)}"></i>`:""}</span>
+      <span class="hb-v num">${m.tot?f0(m.tot):"–"}<small>${s!=null?f0(s)+" supl.":"sem tratos"}</small></span></div>`;}).join("")+`</div>`;
+  return h+`<div class="legend" style="margin-top:10px">${ordemProd(ks).map(k=>`<span><i style="background:${corProd(k)}"></i>${esc(k)}</span>`).join("")}<span><i style="width:3px;background:var(--ink)"></i>Suplementados (média nos tratos)</span></div>`;}
+
 function hbars(items,o={}){
   const it=items.filter(i=>i.v!=null&&isFinite(i.v));if(!it.length)return vazio();
   const mx=Math.max(...it.map(i=>i.v),...(o.band||[]),o.ref??0)*1.06||1;const x=v=>Math.max(0,v/mx*100).toFixed(2)+"%";
@@ -1178,7 +1223,7 @@ function renderGraficos(rows,P){
   const rowsH=filtered({ignoreMes:true});const curto=g=>g[0].mes.slice(0,3)+"/"+String(g[0].ano).slice(2);
   // Relatório
   const porRet=[...groupBy(rows,r=>r.retiro)];
-  $("#gRelAn").innerHTML=hbars(porRet.map(([k,g])=>({l:k,v:animaisSup(g)})).sort((a,b)=>b.v-a.v),{fmt:f0});
+  $("#gRelAn").innerHTML=animaisRetiro(filtered({ignoreProd:true}),rows,F.prod);
   $("#gRelSt").innerHTML=stack100(porRet.sort((a,b)=>a[0].localeCompare(b[0])).map(([k,g])=>{const pp=pastosAgg(g),n={};for(const [st] of ST_SEG)n[st]=pp.filter(p=>p.status===st).length;return {l:k,n,tot:n.Dentro+n.Acima+n.Abaixo};}));
   $("#gRelCat").innerHTML=bullets([...groupBy(rows,r=>r.catP||"(sem categoria)")].map(([c,g])=>Object.assign({nome:c},agg(g))).filter(x=>x.cons!=null).sort((a,b)=>natural(a.nome,b.nome)));
   $("#gRelProd").innerHTML=hbars([...groupBy(rows,r=>r.tipo||"(sem produto)")].map(([t,g])=>({l:t,v:sum(g,r=>r.sacos),sub:f0(sum(g,r=>r.kg))+" kg"})).sort((a,b)=>b.v-a.v),{fmt:f0});
@@ -1224,6 +1269,7 @@ function render(){
   const SEMT="Sem tipo de sal";   // tratos sem tipo de sal na planilha ficam por último
   const porSupl=[...groupBy(rows,r=>r.prod?r.prod.chave:(r.tipo||SEMT))].map(([k,g])=>Object.assign({nome:k},agg(g))).filter(x=>x.cons!=null).sort((x,y)=>(x.nome===SEMT)-(y.nome===SEMT)||natural(x.nome,y.nome));
   document.getElementById("gSupl").innerHTML=porSupl.length?bullets(porSupl):vazio();
+  document.getElementById("gMapa").innerHTML=mapaDist(filtered({ignoreProd:true}),F.prod);
   const porRet=[...groupBy(rows,r=>r.retiro)].map(([k,g])=>Object.assign({nome:k},agg(g))).sort((x,y)=>(y.cons||0)-(x.cons||0));
   document.getElementById("bullets").innerHTML=bullets(porRet);
   const tR=[...groupBy(rows,r=>r.retiro)].map(([k,g])=>{const x=agg(g);const pp=pastosAgg(g);return Object.assign({ret:k,an:animaisMapa(filtered({ignoreProd:true}).filter(r=>r.retiro===k),F.prod),pastos:pp.length,dentro:pp.filter(p=>p.status==="Dentro").length,aval:pp.filter(p=>p.status&&p.status!=="Sem Meta").length,sacos:sum(g,r=>r.sacos),lot:txLotacao(g)},x);}).sort((a,b)=>a.ret.localeCompare(b.ret));

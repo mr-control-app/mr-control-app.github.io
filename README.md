@@ -91,7 +91,12 @@ a cada 3 dias sozinho. Para testar: **Actions → Manter ativo → Run workflow*
   mês (retiro que trocou de suplemento conta 0 no antigo). Esse número será base de várias análises futuras.
 - Dois gráficos lado a lado: **consumo por retiro** e **consumo por suplemento** (consumo × meta × faixa de tolerância),
   para consulta rápida mesmo com filtros aplicados.
+- **Distribuição dos animais (mapa de gado)**: barra 100% e tabela com os animais de cada suplemento (último mês de
+  cada retiro), a % e os retiros. Mostra sempre todos os suplementos; com filtro de produto, o escolhido fica em destaque.
+- Cada suplemento tem uma cor fixa (a posição dele em Ajustes), igual em todos os gráficos.
 - A tabela Resumo por retiro fica na aba **Relatório**.
+- No Relatório, **Animais por retiro**: barra = mapa de gado dividido por suplemento; traço preto = animais
+  suplementados (média de cabeças nos tratos do período). Traço depois da barra = mais animais nos tratos que no mapa.
 
 ## Histórico
 - O gráfico principal é interativo:
